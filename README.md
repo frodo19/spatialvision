@@ -1,4 +1,4 @@
-# Nestya Repository
+# Repository
 
 [https://xnestya.github.io/CoreELEC/](https://xnestya.github.io/CoreELEC/)
 
