@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addons>
+<addon id="service.spatialvision" name="Spatial Vision" version="1.0.0" provider-name="Nestya">
+  <requires>
+    <import addon="xbmc.python" version="3.0.1"/>
+  </requires>
+  <!-- The service first: Kodi shows an add-on by its first kind, "Services" here. -->
+  <extension point="xbmc.service" library="service.py"/>
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">3D sound visualisation</summary>
+    <description lang="en_GB">A real-time 3D scene of the sound. Requires a version of Kodi that includes a spatial audio engine.</description>
+    <platform>linux</platform>
+    <license>GPL-3.0-or-later</license>
+    <news>1.0.0
+- First public version</news>
+    <assets>
+      <icon>resources/icon.png</icon>
+      <fanart>resources/fanart.jpg</fanart>
+    </assets>
+  </extension>
+</addon>
+<addon id="repository.nestya" name="Nestya Repository" version="1.0.0" provider-name="Nestya">
+  <requires>
+    <import addon="xbmc.addon" version="12.0.0"/>
+  </requires>
+  <extension point="xbmc.addon.repository" name="Nestya Repository">
+    <dir>
+      <info compressed="false">https://xnestya.github.io/kodi/addons.xml</info>
+      <checksum verify="sha256">https://xnestya.github.io/kodi/addons.xml.sha256</checksum>
+      <datadir zip="true">https://xnestya.github.io/kodi/</datadir>
+      <hashes>sha256</hashes>
+    </dir>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Add-ons by Nestya</summary>
+    <description lang="en_GB">Installs Nestya's add-ons and keeps them up to date.</description>
+    <platform>all</platform>
+    <license>GPL-3.0-or-later</license>
+    <assets>
+      <icon>icon.png</icon>
+      <fanart>fanart.jpg</fanart>
+    </assets>
+  </extension>
+</addon>
+</addons>

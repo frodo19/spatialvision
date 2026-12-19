@@ -1,0 +1,22 @@
+# Nestya Repository
+
+Kodi add-ons by Nestya.
+
+## Spatial Vision
+
+A real-time 3D scene of the sound: where each sound object is, and how loud, while your video plays. It can also be opened in a web browser, on a tablet, a phone or a computer of your network.
+
+**Requires** CoreELEC 21, in a version that includes a spatial audio engine.
+
+## Install
+
+1. In Kodi, open **Settings › System › Add-ons** and turn on **Unknown sources**.
+2. Open **Settings › File manager › Add source** and enter `https://xnestya.github.io/kodi/`
+3. Open **Add-ons › Install from zip file** and choose that source, then `repository.nestya-1.0.0.zip`.
+4. Open **Install from repository › Nestya Repository › Services › Spatial Vision** and install it.
+
+Updates then arrive by themselves.
+
+## Licence
+
+GPL-3.0-or-later. The logos of the sound formats are trademarks of their owners and are shown only to name the format being played. Spatial Vision is not made, endorsed or sponsored by these companies.
