@@ -1,0 +1,277 @@
+"""Run a private copy of the audio engine this Kodi ships, for its metadata only.
+
+Kodi's own use of the engine is untouched: this starts a second helper process
+with a config of its own, throws its audio away and listens to the object
+positions it broadcasts over OSC on the loopback interface.
+"""
+
+import glob
+import os
+import shutil
+import socket
+import struct
+import subprocess
+import tempfile
+import threading
+
+ENGINE_DIR = "/usr/lib/kodi/omniphony"
+# The cheapest render that starts: the helper insists on two output channels
+# and the panner on three speakers or more, which leaves headphones fed by a
+# handful of virtual speakers. The audio is discarded anyway, so none of them
+# is spatialized: each goes to both ears as it is, without the convolution
+# that costs a third of the helper's time. The objects' places and levels are
+# the same either way.
+LAYOUT = """speakers:
+  - { name: "FL", coord_mode: "cartesian", x: -1.0, y: 1.0, z: 0.0, spatialize: false }
+  - { name: "FR", coord_mode: "cartesian", x: 1.0, y: 1.0, z: 0.0, spatialize: false }
+  - { name: "BL", coord_mode: "cartesian", x: -1.0, y: -1.0, z: 0.0, spatialize: false }
+  - { name: "BR", coord_mode: "cartesian", x: 1.0, y: -1.0, z: 0.0, spatialize: false }
+"""
+
+OP_OPEN, OP_FEED, OP_FLUSH, OP_RESET, OP_CLOSE = 1, 2, 3, 4, 5
+
+# Matroska codec id -> (engine codec name, decoder bridge)
+CODECS = {
+    "A_TRUEHD": ("truehd", "libharletty_dolby_bridge.so"),
+    "A_EAC3": ("eac3", "libharletty_dolby_bridge.so"),
+    "A_AC3": ("ac3", "libharletty_dolby_bridge.so"),
+    "A_DTS": ("dts", "libharletty_dts_bridge.so"),
+}
+
+
+def osc_messages(data, wanted=None):
+    """Yield (address, args) for an OSC packet, unpacking bundles.
+
+    Addresses that `wanted` turns down are passed over undecoded.
+    """
+    if data.startswith(b"#bundle\0"):
+        pos = 16
+        while pos + 4 <= len(data):
+            size = int.from_bytes(data[pos : pos + 4], "big")
+            pos += 4
+            yield from osc_messages(data[pos : pos + size], wanted)
+            pos += size
+        return
+    address, pos = _osc_string(data, 0)
+    if wanted and not wanted(address):
+        return
+    tags, pos = _osc_string(data, pos)
+    args = []
+    for tag in tags[1:]:
+        if tag == "f":
+            args.append(struct.unpack_from(">f", data, pos)[0])
+            pos += 4
+        elif tag == "i":
+            args.append(struct.unpack_from(">i", data, pos)[0])
+            pos += 4
+        elif tag == "h":
+            args.append(struct.unpack_from(">q", data, pos)[0])
+            pos += 8
+        elif tag == "d":
+            args.append(struct.unpack_from(">d", data, pos)[0])
+            pos += 8
+        elif tag == "s":
+            text, pos = _osc_string(data, pos)
+            args.append(text)
+        elif tag in "TFNI":
+            args.append({"T": True, "F": False, "N": None, "I": None}[tag])
+        else:
+            break
+    yield address, args
+
+
+def _osc_string(data, pos):
+    end = data.index(b"\0", pos)
+    return data[pos:end].decode("utf-8", "replace"), (end + 4) & ~3
+
+
+# kB the box must have left for an engine to be kept ready beside the one in use, which takes 25 to
+# 35 MB: a streamed film's cache and other add-ons may leave little.
+SPARE_MEMORY = 400 << 10
+
+
+def room_to_spare():
+    """Whether the box has memory enough left to keep an engine ready, unused."""
+    try:
+        with open("/proc/meminfo") as info:
+            for line in info:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) >= SPARE_MEMORY
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+def _sweep():
+    """Take away the directories of engines whose process was killed before it could: each is
+    named after the process that made it."""
+    for path in glob.glob(os.path.join(tempfile.gettempdir(), "spatialvision-*-*")):
+        owner = os.path.basename(path).split("-")[1]
+        if owner.isdigit() and not os.path.exists("/proc/%s" % owner):
+            shutil.rmtree(path, ignore_errors=True)
+
+
+class Engine:
+    """One helper process. `on_message(address, args)` runs on a reader thread."""
+
+    def __init__(self, mkv_codec, on_message, on_status=None, rate=48000, nice=10, wanted=None):
+        codec, bridge = CODECS[mkv_codec]
+        self.codec = mkv_codec
+        # Both may be given anew, for an engine opened before it is known what it is to decode.
+        self.on_message = on_message
+        self.wanted = wanted
+        self.on_status = on_status or (lambda code, text: None)
+        self.frames_out = 0
+        self.running = True
+
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.settimeout(0.5)
+        port = self.sock.getsockname()[1]
+        # A free port for the engine's own listener, so that it never meets
+        # another engine on the default 9000.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            rx_port = probe.getsockname()[1]
+
+        # A directory per session: on exit the engine leaves its live state
+        # beside its config, and the next one to open that config would take
+        # this session's OSC ports from it.
+        _sweep()
+        self.work_dir = tempfile.mkdtemp(prefix="spatialvision-%d-" % os.getpid())
+        config = os.path.join(self.work_dir, "engine.yaml")
+        with open(config, "w", encoding="utf-8") as out:
+            out.write(
+                "render:\n"
+                "  bridge_path: '%s/%s'\n"
+                "  auto_gain: false\n"
+                "  osc: true\n"
+                "  osc_host: '127.0.0.1'\n"
+                "  osc_port: %d\n"
+                "  osc_rx_port: %d\n"
+                "  osc_metering: true\n"
+                # A second, for 10 unless told. The engine can only send after a
+                # frame, every 32 ms with DD+: a little under that catches each.
+                "  meter_rate: 40.0\n"
+                # Gains jump from one block to the next, rather than glide sample by sample:
+                # the sound is not listened to.
+                "  ramp_mode: off\n"
+                "  binaural:\n"
+                "    output_mode: binaural\n"
+                "    mode: cascaded\n"
+                "    hrir_source: saf\n"
+                "    air_absorption: false\n"
+                "    reflections: { enabled: false }\n"
+                "    reverb: { enabled: false }\n" % (ENGINE_DIR, bridge, port, rx_port)
+            )
+
+        layout = os.path.join(self.work_dir, "layout.yaml")
+        with open(layout, "w", encoding="utf-8") as out:
+            out.write(LAYOUT)
+
+        self.proc = subprocess.Popen(
+            ["nice", "-n", str(nice), ENGINE_DIR + "/omniphony-helper"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        self.threads = [
+            threading.Thread(target=self._read_audio, daemon=True),
+            threading.Thread(target=self._read_osc, daemon=True),
+        ]
+        for thread in self.threads:
+            thread.start()
+        self._send(
+            OP_OPEN,
+            (
+                "lib=%s/liborender.so\nbridge=%s/%s\nconfig=%s\nlayout=%s\nrate=%d\ncodec=%s\n"
+                % (ENGINE_DIR, ENGINE_DIR, bridge, config, layout, rate, codec)
+            ).encode(),
+        )
+        # At once: opening takes the helper a quarter of a second, while the film is read meanwhile.
+        # Left in the pipe's buffer, it would only open with the first sound.
+        self.proc.stdin.flush()
+
+    def _send(self, op, payload=b""):
+        self.proc.stdin.write(struct.pack("<4sBBHII", b"OMNC", op, 0, 0, len(payload), 0) + payload)
+
+    def feed(self, unit):
+        self._send(OP_FEED, unit)
+
+    def flush_pipe(self):
+        self.proc.stdin.flush()
+
+    def drain(self):
+        self._send(OP_FLUSH)
+        self.proc.stdin.flush()
+
+    def reset(self):
+        self._send(OP_RESET)
+        self.proc.stdin.flush()
+
+    def _read_audio(self):
+        out = self.proc.stdout
+        while True:
+            head = out.read(16)
+            if len(head) < 16:
+                break
+            if head[:4] == b"OMNI":
+                frames = struct.unpack_from("<I", head, 4)[0]
+                out.read(frames * 8)  # the audio itself, not wanted
+                self.frames_out += frames
+            elif head[:4] == b"OMNS":
+                code, size = struct.unpack_from("<II", head, 4)
+                self.on_status(code, out.read(size).decode("utf-8", "replace"))
+            else:
+                break
+        self.running = False
+
+    def _read_osc(self):
+        while self.running:
+            try:
+                data = self.sock.recv(65536)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            for address, args in osc_messages(data, self.wanted):
+                self.on_message(address, args)
+
+    def alive(self):
+        return self.running and self.proc.poll() is None
+
+    def release(self):
+        """Drop what was still to be fed; for the feeding thread, at its end.
+
+        Left to the garbage collector, the unsent bytes meet the closed pipe
+        there and Python prints a traceback in Kodi's log.
+        """
+        try:
+            self.proc.stdin.close()
+        except (OSError, ValueError):
+            pass
+
+    def kill(self):
+        """Stop at once, from any thread; the feeding thread gets a broken pipe."""
+        self.running = False
+        if self.proc.poll() is None:
+            self.proc.kill()
+        self.proc.wait()
+        self.sock.close()
+        shutil.rmtree(self.work_dir, ignore_errors=True)
+
+    def close(self):
+        try:
+            self._send(OP_CLOSE)
+            self.proc.stdin.close()
+        except (BrokenPipeError, OSError, ValueError):
+            pass
+        try:
+            self.proc.wait(3)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        self.running = False
+        self.sock.close()
+        shutil.rmtree(self.work_dir, ignore_errors=True)

@@ -1,0 +1,20 @@
+What the logo_*.png show are trademarks of their owners: Dolby Laboratories (Dolby, Dolby Atmos,
+Dolby Digital, Dolby Digital Plus, Dolby TrueHD, the double-D symbol), DTS, Inc. and Xperi (DTS, DTS-HD,
+DTS:X, the DTS rings) and Goer Dynamics (Auro-3D). They are shown only to name the sound format being
+played. Spatial Vision is not made, endorsed or sponsored by these companies.
+
+Each logo is white on clear, 108 rows high, as wide as what it shows.
+
+logo_dolby_atmos.png: the official Dolby Atmos logo, from Wikimedia Commons ("File:Dolby_Atmos.png",
+  public domain as a simple text logo, PD-textlogo), made white.
+logo_dolby_digital.png, logo_dolby_digital_plus.png, logo_dolby_truehd.png: the top of logo_dolby_atmos.png
+  over the words "DIGITAL", "DIGITAL PLUS" and "TRUE HD", written in Figtree (Google Fonts, SIL Open Font
+  License 1.1) as high, as thick and as spaced as "ATMOS".
+logo_dts.png: the official DTS letters of 2020, from Wikimedia Commons ("File:DTS_(2020).svg",
+  PD-textlogo), made white, with the DTS rings of logo_dts_hd_ma.png before them.
+logo_dts_hd_ma.png, logo_dts_x.png: the official DTS-HD Master Audio and DTS:X logos, from the pictures
+  of them on seeklogo.com, made white.
+logo_dts_hd_hra.png: the top of logo_dts_hd_ma.png over the words "High Resolution Audio", written in
+  Roboto Condensed (Google Fonts, SIL Open Font License 1.1), as no official logo of it could be found.
+logo_auro_3d.png: the official Auro-3D logo, from the header of auro-3d.com, made white. AURO-3D and its
+  symbol are registered trademarks of Goer Dynamics BV.

@@ -29,6 +29,10 @@ A 2D multichannel audio scene: the heatmap shows on the floor where the sound is
 
 Updates then arrive by themselves.
 
+## Source code
+
+The code is in [source/service.spatialvision](source/service.spatialvision). It is the same as in the zip that Kodi installs, which also has the pictures the add-on draws with.
+
 ## Licence
 
 [GPL-3.0-or-later](LICENSE). The logos of the sound formats are trademarks of their owners and are shown only to name the format being played. Spatial Vision is not made, endorsed or sponsored by these companies.

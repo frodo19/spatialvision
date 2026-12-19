@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="service.spatialvision" name="Spatial Vision" version="1.0.0" provider-name="Nestya">
+  <requires>
+    <import addon="xbmc.python" version="3.0.1"/>
+  </requires>
+  <!-- The service first: Kodi shows an add-on by its first kind, "Services" here. -->
+  <extension point="xbmc.service" library="service.py"/>
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">3D sound visualisation</summary>
+    <description lang="en_GB">A real-time 3D scene of the sound. Requires a version of Kodi that includes a spatial audio engine.</description>
+    <platform>linux</platform>
+    <license>GPL-3.0-or-later</license>
+    <news>1.0.0
+- First public version</news>
+    <assets>
+      <icon>resources/icon.png</icon>
+      <fanart>resources/fanart.jpg</fanart>
+    </assets>
+  </extension>
+</addon>

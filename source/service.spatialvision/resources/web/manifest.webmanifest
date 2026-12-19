@@ -1,0 +1,13 @@
+{
+  "name": "Spatial Vision",
+  "short_name": "Spatial Vision",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0e1014",
+  "theme_color": "#0e1014",
+  "icons": [
+    {"src": "icon-192.png?eye", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png?eye", "sizes": "512x512", "type": "image/png"}
+  ]
+}
