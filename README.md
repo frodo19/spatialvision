@@ -1,6 +1,6 @@
 # Repository
 
-[https://xnestya.github.io/CoreELEC/](https://xnestya.github.io/CoreELEC/)
+[https://xnestya.github.io/spatialvision/](https://xnestya.github.io/spatialvision/)
 
 ## Spatial Vision
 
@@ -23,8 +23,8 @@ A 2D multichannel audio scene: the heatmap shows on the floor where the sound is
 ## Install
 
 1. In Kodi, open **Settings › System › Add-ons** and turn on **Unknown sources**.
-2. Open **Settings › File manager › Add source** and enter `https://xnestya.github.io/CoreELEC/`
-3. Open **Add-ons › Install from zip file** and choose that source, then `repository.nestya-1.0.0.zip`.
+2. Open **Settings › File manager › Add source** and enter `https://xnestya.github.io/spatialvision/`
+3. Open **Add-ons › Install from zip file** and choose that source, then `repository.nestya-1.0.1.zip`.
 4. Open **Install from repository › Nestya Repository › Services › Spatial Vision** and install it.
 
 Updates then arrive by themselves.

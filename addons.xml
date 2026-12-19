@@ -22,15 +22,15 @@
     </assets>
   </extension>
 </addon>
-<addon id="repository.nestya" name="Nestya Repository" version="1.0.0" provider-name="Nestya">
+<addon id="repository.nestya" name="Nestya Repository" version="1.0.1" provider-name="Nestya">
   <requires>
     <import addon="xbmc.addon" version="12.0.0"/>
   </requires>
   <extension point="xbmc.addon.repository" name="Nestya Repository">
     <dir>
-      <info compressed="false">https://xnestya.github.io/CoreELEC/addons.xml</info>
-      <checksum verify="sha256">https://xnestya.github.io/CoreELEC/addons.xml.sha256</checksum>
-      <datadir zip="true">https://xnestya.github.io/CoreELEC/</datadir>
+      <info compressed="false">https://xnestya.github.io/spatialvision/addons.xml</info>
+      <checksum verify="sha256">https://xnestya.github.io/spatialvision/addons.xml.sha256</checksum>
+      <datadir zip="true">https://xnestya.github.io/spatialvision/</datadir>
       <hashes>sha256</hashes>
     </dir>
   </extension>
