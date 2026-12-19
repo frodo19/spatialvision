@@ -10,13 +10,13 @@ A real-time 3D scene of the sound: where each sound object is, and how loud, whi
 
 ### Immersive 3D audio
 
-An immersive 3D audio scene in a 7.1.4 room: the sound objects move around and above the listener.
+An immersive 3D audio scene: the sound objects move around and above the listener. The 7.1.4 layout is shown as a demonstration: you can choose your own speaker configuration.
 
 ![Spatial Vision: an immersive 3D audio scene, 7.1.4](pictures/spatial-vision-3d-scene.gif)
 
 ### 2D multichannel audio
 
-A 2D multichannel audio scene in a 7.1 room: the heatmap shows on the floor where the sound is loud.
+A 2D multichannel audio scene: the heatmap shows on the floor where the sound is loud. The 7.1 layout is shown as a demonstration: you can choose your own speaker configuration.
 
 ![Spatial Vision: a 2D multichannel audio scene, 7.1](pictures/spatial-vision-heatmap.gif)
 
