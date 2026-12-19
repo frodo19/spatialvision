@@ -8,6 +8,18 @@ A real-time 3D scene of the sound: where each sound object is, and how loud, whi
 
 **Requires** CoreELEC, in a version that includes a spatial audio engine: the [p3i T5 build](https://github.com/pannal/CoreELEC) or later.
 
+### Immersive 3D audio
+
+An immersive 3D audio scene in a 7.1.4 room: the sound objects move around and above the listener.
+
+![Spatial Vision: an immersive 3D audio scene, 7.1.4](pictures/spatial-vision-3d-scene.gif)
+
+### 2D multichannel audio
+
+A 2D multichannel audio scene in a 7.1 room: the heatmap shows on the floor where the sound is loud.
+
+![Spatial Vision: a 2D multichannel audio scene, 7.1](pictures/spatial-vision-heatmap.gif)
+
 ## Install
 
 1. In Kodi, open **Settings › System › Add-ons** and turn on **Unknown sources**.
