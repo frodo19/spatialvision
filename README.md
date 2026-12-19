@@ -16,7 +16,7 @@ An immersive 3D audio scene: the sound objects move around and above the listene
 
 ### 2D multichannel audio
 
-A 2D multichannel audio scene: the heatmap shows on the floor where the sound is loud. The 7.1 layout is shown as a demonstration: you can choose your own speaker configuration.
+A 2D multichannel audio scene: the heatmap shows on the floor where the sound is loud.
 
 ![Spatial Vision: a 2D multichannel audio scene, 7.1](pictures/spatial-vision-heatmap.gif)
 
