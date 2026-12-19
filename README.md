@@ -1,12 +1,12 @@
 # Nestya Repository
 
-Kodi add-ons by Nestya.
+[https://xnestya.github.io/CoreELEC/](https://xnestya.github.io/CoreELEC/)
 
 ## Spatial Vision
 
 A real-time 3D scene of the sound: where each sound object is, and how loud, while your video plays. It can also be opened in a web browser, on a tablet, a phone or a computer of your network.
 
-**Requires** CoreELEC 21, in a version that includes a spatial audio engine: the [p3i T5 build](https://github.com/pannal/CoreELEC) or later.
+**Requires** CoreELEC, in a version that includes a spatial audio engine: the [p3i T5 build](https://github.com/pannal/CoreELEC) or later.
 
 ## Install
 
