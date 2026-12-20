@@ -129,16 +129,22 @@ ROOM = "classic"
 #          those up high under it. Seen as "tight" is, the room a little smaller about a point of the panel:
 #          the same pictures of the speakers, the subwoofers and the seats, smaller (as 0.27.0 drew "wide").
 # The speakers, and the objects that go to them, are at the same places of the room in each.
-FRAMES = ("tight", "wide", "raised")
+#   front  « Vue de face »: the room of "wide" seen straight from the front (yaw 0), so that its walls and the
+#          pairs of speakers are alike on both sides, with the logo and the channels in the picture surface.
+#          It has its own pictures (the room, the speakers, the subwoofers, the seats: media/front, ...).
+FRAMES = ("tight", "wide", "raised", "front")
+WIDE_FRAMES = ("wide", "front")  # the frames of the room against the walls: "tall" is possible in them
 FRAME = "tight"
 ROOM_CLEAR = 0.01  # in "wide" and "raised", between such a speaker and the wall, in the room's units
-_MARGINS = {"tight": 0.0, "wide": CUBES["glass"][0] + ROOM_CLEAR, "raised": CUBES["glass"][0] + ROOM_CLEAR}
+_MARGINS = {"tight": 0.0, "wide": CUBES["glass"][0] + ROOM_CLEAR, "raised": CUBES["glass"][0] + ROOM_CLEAR,
+            "front": CUBES["glass"][0] + ROOM_CLEAR}
 _ROOM_MARGIN = 0.0  # that of the frame drawn
 TALL = False  # the room drawn is "tall" (in "wide" only: use_room(), room_tall())
 _RAISE = 0.0  # how far above the ceiling's place (z = 1) that of the room drawn is, in the room's units
 # Yaw, pitch and distance of the camera in each frame. In "wide", the eye is in front of the room within its
 # side walls (about 0.84 to the right of its middle, the walls at 1.085).
-_CAMERAS = {"tight": (_YAW, _PITCH, _DISTANCE), "wide": (-0.13, _PITCH, _DISTANCE), "raised": (_YAW, _PITCH, _DISTANCE)}
+_CAMERAS = {"tight": (_YAW, _PITCH, _DISTANCE), "wide": (-0.13, _PITCH, _DISTANCE), "raised": (_YAW, _PITCH, _DISTANCE),
+            "front": (0.0, _PITCH, _DISTANCE)}
 # Panel pixels, top and bottom, of the room's outline in "tight": "wide" fits its own in the same, with the
 # middle of its width where "tight" has it.
 _BAND = (55.129, 383.569)
@@ -258,6 +264,7 @@ _ROOM_SHAPES = {
 # from the same camera. Each speaker's, subwoofer's and seat's picture is the same, only smaller (project()'s
 # scale, _ROOM_SEATS); the room's lines, fill, picture surface and heat maps are its own (_TALL_FOLDERS).
 _TALL_SHAPES = {}
+_TALL_SHAPES_FRONT = {}  # the same in "front"
 for _name in ROOMS:
     _height, _focal, _, _base, _centre_x = _ROOM_SHAPES[_name, "tight"]
     _middle_x = _middle(_focal, _centre_x, _height)
@@ -265,6 +272,11 @@ for _name in ROOMS:
     _ROOM_SHAPES[_name, "wide"] = (_height, _focal, _centre_y, _base, _centre_x)
     _focal, _centre_y, _centre_x = _framed(_height + _MARGINS["wide"], _MARGINS["wide"], _CAMERAS["wide"], _middle_x)
     _TALL_SHAPES[_name] = (_height, _focal, _centre_y, _base, _centre_x)
+    # "front": as "wide", from straight in front
+    _focal, _centre_y, _centre_x = _framed(_height, _MARGINS["front"], _CAMERAS["front"], _middle_x)
+    _ROOM_SHAPES[_name, "front"] = (_height, _focal, _centre_y, _base, _centre_x)
+    _focal, _centre_y, _centre_x = _framed(_height + _MARGINS["front"], _MARGINS["front"], _CAMERAS["front"], _middle_x)
+    _TALL_SHAPES_FRONT[_name] = (_height, _focal, _centre_y, _base, _centre_x)
     # "raised": seen as in "tight", the middle of the panel where it is there (no other x for its centre)
     _focal, _centre_y, _ = _framed(_height + _MARGINS["raised"], _MARGINS["raised"], _CAMERAS["raised"], _middle_x)
     _ROOM_SHAPES[_name, "raised"] = (_height, _focal, _centre_y, _base, _ROOM_SHAPES[_name, "tight"][4])
@@ -279,6 +291,13 @@ _ROOM_SEATS = {
     ("classic", "wide"): {"armchair": (276, 190, 149, 98), "sofa": (235, 190, 231, 100), "radar": (308, 242, 87, 36)},
     ("listening", "wide"): {"armchair": (285, 231, 131, 64), "sofa": (243, 230, 214, 67), "radar": (308, 242, 87, 36)},
     ("high", "wide"): {"armchair": (285, 212, 132, 87), "sofa": (249, 212, 204, 89), "radar": (313, 259, 78, 32)},
+    # "front": the pictures are drawn as seen from straight in front (the same anchor, the room's middle)
+    ("classic", "front"): {"armchair": (240.4, 193.7, 157.3, 103.5), "sofa": (197.2, 193.7, 243.9, 105.6),
+                           "radar": (274.2, 248.6, 91.9, 38.0)},
+    ("listening", "front"): {"armchair": (249.9, 237.0, 138.3, 67.6), "sofa": (205.6, 236.0, 226.0, 70.7),
+                             "radar": (274.2, 248.6, 91.9, 38.0)},
+    ("high", "front"): {"armchair": (254.3, 216.7, 138.2, 91.1), "sofa": (216.6, 216.7, 213.5, 93.2),
+                        "radar": (283.6, 265.9, 81.7, 33.5)},
 }
 
 
@@ -291,6 +310,8 @@ def _smaller(boxes, shape, other):
 
 
 _TALL_SEATS = {name: _smaller(_ROOM_SEATS[name, "wide"], _ROOM_SHAPES[name, "wide"], _TALL_SHAPES[name]) for name in ROOMS}
+_TALL_SEATS_FRONT = {name: _smaller(_ROOM_SEATS[name, "front"], _ROOM_SHAPES[name, "front"], _TALL_SHAPES_FRONT[name])
+                     for name in ROOMS}
 for _name in ROOMS:
     _ROOM_SEATS[_name, "raised"] = _smaller(_ROOM_SEATS[_name, "tight"], _ROOM_SHAPES[_name, "tight"],
                                             _ROOM_SHAPES[_name, "raised"])
@@ -304,11 +325,15 @@ _FOLDERS = {
     # "raised": its room's lines, picture surface and heat maps; the rest is "tight"'s, smaller
     ("classic", "raised"): ("raised",), ("listening", "raised"): ("raised", "listening"),
     ("high", "raised"): ("high_raised", "high"),
+    # "front": its own pictures first, what it has none of (the heat maps, a subwoofer in the middle) as in "wide"
+    ("classic", "front"): ("front", "wide"), ("listening", "front"): ("listening_front", "front", "wide"),
+    ("high", "front"): ("high_front", "high_wide"),
 }
 # A "tall" room's own pictures, looked for first: its lines, its fill, its picture surface, the ceiling of the
 # speaker layout window and the heat maps (tools/make_media.py, make_window_media.py, make_heat.py,
 # make_fog.py); the rest is that of the room in "wide", made smaller (_TALL_SHAPES).
 _TALL_FOLDERS = {"classic": "wide_tall", "listening": "wide_tall", "high": "high_wide_tall"}
+_TALL_FOLDERS_FRONT = {"classic": "front_tall", "listening": "front_tall", "high": "high_front_tall"}
 _ROOM_FILES = {}  # (media folder, folder of a room): the names of the pictures it has of its own
 SEAT_FADE = 0.12  # "listening": how deep under the floor its seat fades out (tools/seats.py, app.js)
 
@@ -333,14 +358,15 @@ def use_room(name, frame=None, tall=None):
     ROOM = name if name in ROOMS else ROOMS[0]
     FRAME = FRAME if frame is None else pick_frame(frame)
     TALL = bool(TALL if tall is None else tall)
-    tall = TALL and FRAME == "wide"  # in "wide" only
-    _HEIGHT, _FOCAL, _CENTRE_Y, _BASE, _CENTRE_X = _TALL_SHAPES[ROOM] if tall else _ROOM_SHAPES[ROOM, FRAME]
+    tall = TALL and FRAME in WIDE_FRAMES  # in "wide" and "front" only
+    _HEIGHT, _FOCAL, _CENTRE_Y, _BASE, _CENTRE_X = (
+        (_TALL_SHAPES_FRONT if FRAME == "front" else _TALL_SHAPES)[ROOM] if tall else _ROOM_SHAPES[ROOM, FRAME])
     _YAW, _PITCH, _DISTANCE = _CAMERAS[FRAME]
     _ROOM_MARGIN = _MARGINS[FRAME]
     _RAISE = _ROOM_MARGIN if tall or FRAME == "raised" else 0.0
     FLOATING = _BASE is not None
     SEATS.clear()
-    SEATS.update(_TALL_SEATS[ROOM] if tall else _ROOM_SEATS[ROOM, FRAME])
+    SEATS.update((_TALL_SEATS_FRONT if FRAME == "front" else _TALL_SEATS)[ROOM] if tall else _ROOM_SEATS[ROOM, FRAME])
 
 
 def room_box():
@@ -353,7 +379,9 @@ def room_box():
 def _folders(name, frame, tall):
     """Where the pictures of the room `name` in the frame `frame`, "tall" or not, are looked for (_FOLDERS)."""
     folders = _FOLDERS[name, frame]
-    return ((_TALL_FOLDERS[name],) + folders) if tall and frame == "wide" else folders
+    if tall and frame in WIDE_FRAMES:
+        return ((_TALL_FOLDERS_FRONT if frame == "front" else _TALL_FOLDERS)[name],) + folders
+    return folders
 
 
 def room_folder(name=None, frame=None, tall=None):
@@ -377,7 +405,7 @@ def room_told(name=None, frame=None, tall=None):
     frame = FRAME if frame is None else pick_frame(frame)
     height, _, _, base, _ = _ROOM_SHAPES[name, frame]
     cube, margin = CUBES["glass"][0], _MARGINS[frame]
-    tall = bool(TALL if tall is None else tall) and frame == "wide"
+    tall = bool(TALL if tall is None else tall) and frame in WIDE_FRAMES
     under = 0.0 if base is None else base * height - cube
     return {"name": name, "frame": frame, "height": height, "base": base, "floating": base is not None,
             "sink": SINK if name == "listening" else 0.0, "fade": SEAT_FADE, "floor": 0.0,

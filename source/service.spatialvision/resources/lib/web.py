@@ -832,7 +832,7 @@ def _options():
     whole = _whole_colours()
     return {
         # « Apparence de la scène »
-        "room": ("Int", _whole(0, 2)), "room_frame": ("Int", _whole(0, 2)), "speaker_stands": ("Int", _whole(0, 2)),
+        "room": ("Int", _whole(0, 2)), "room_frame": ("Int", _whole(0, 3)), "speaker_stands": ("Int", _whole(0, 2)),
         "seat": ("Int", _whole(0, 3)), "seat_opacity": ("Int", _whole(1, 100)),
         "screen": ("Bool", _switch), "screen_opacity": ("Int", _whole(1, 100)),
         "object_marks": ("Int", _whole(0, 2)), "only_objects": ("Bool", _switch),
@@ -861,7 +861,7 @@ OPTION_WORDS = (
     32243, 32244, 32245, 32246, 32247, 32248, 32249, 32250, 32301, 32302, 32303, 32311, 32312, 32313, 32321, 32322,
     32323, 32324, 32327, 32328, 32329, 32330, 32331, 32332, 32333, 32334, 32335, 32361, 32362, 32363, 32367, 32368,
     32309, 32372, 32373, 32376, 32383, 32384, 32385, 32388, 32389, 32390, 32393, 32394, 32398, 32399,
-    32401, 32402, 32403, 32404, 32405, 32406, 32410, 32412, 32413, 32414, 32415, 32416, 32419,
+    32401, 32402, 32403, 32404, 32405, 32406, 32410, 32412, 32413, 32414, 32415, 32416, 32419, 32454, 32455,
     32420, 32421, 32426, 32428, 32429, 32430, 32431, 32440, 32441, 32442, 32443, 32445, 32446, 32447,
 )
 
@@ -1011,7 +1011,7 @@ def _handler(hub):
                 room = room if room in ("classic", "listening", "high") else "classic"
                 frame = (asked.get("frame") or ["tight"])[0]
                 frame = frame if frame in scene.FRAMES else "tight"
-                tall = frame == "wide" and (asked.get("tall") or [""])[0] == "1"
+                tall = frame in scene.WIDE_FRAMES and (asked.get("tall") or [""])[0] == "1"
                 if (room, frame, tall) not in tables:
                     tables[room, frame, tall] = heat_tables(room=room, frame=frame, tall=tall)
                 self._send(200, tables[room, frame, tall], "application/json", "max-age=86400")

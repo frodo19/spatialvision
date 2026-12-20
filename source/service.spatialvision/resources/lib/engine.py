@@ -14,7 +14,25 @@ import subprocess
 import tempfile
 import threading
 
-ENGINE_DIR = "/usr/lib/kodi/omniphony"
+CORELEC_ENGINE = "/usr/lib/kodi/omniphony"  # the engine of the CoreELEC build: part of the system
+LIBREELEC_ENGINE = "/storage/omniphony"  # on LibreELEC the system is read-only: the helper is put in /storage
+
+
+def _engine_dir():
+    """Where the engine helper is: on LibreELEC (its /etc/os-release) in /storage, else where the CoreELEC build has it.
+    Should it not be there, the other place, if it has the helper."""
+    try:
+        with open("/etc/os-release") as release:
+            libreelec = "libreelec" in release.read().lower()
+    except OSError:
+        libreelec = False
+    first, other = (LIBREELEC_ENGINE, CORELEC_ENGINE) if libreelec else (CORELEC_ENGINE, LIBREELEC_ENGINE)
+    if not os.path.exists(first + "/omniphony-helper") and os.path.exists(other + "/omniphony-helper"):
+        return other
+    return first
+
+
+ENGINE_DIR = _engine_dir()
 # The cheapest render that starts: the helper insists on two output channels
 # and the panner on three speakers or more, which leaves headphones fed by a
 # handful of virtual speakers. The audio is discarded anyway, so none of them

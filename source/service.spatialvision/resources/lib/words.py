@@ -1,5 +1,5 @@
 """The add-on's words in the language chosen: the setting « Language » (language), first in « General »:
-0 English (the default), 1 Français.
+0 English (the default), 1 Français, 2 Magyar.
 
 Only that setting chooses: Kodi's own language plays no part. The words are in resources/words, one file
 for each language, which Kodi never reads: everything the add-on draws or says itself speaks the one
@@ -11,10 +11,10 @@ next start of Kodi on. The web page has its own choice, on each device (app.js).
 import os
 import re
 
-LANGUAGES = ("en", "fr")  # the setting's values; English first: the one for any language without words here
-FILES = {"en": "en_gb.po", "fr": "fr_fr.po"}  # in resources/words: the add-on's own words
+LANGUAGES = ("en", "fr", "hu")  # the setting's values; English first: the one for any language without words here
+FILES = {"en": "en_gb.po", "fr": "fr_fr.po", "hu": "hu_hu.po"}  # in resources/words: the add-on's own words
 # What Kodi reads, in resources/language: written in the language chosen, both alike (menu_text()).
-MENU = (("resource.language.en_gb", "en_gb"), ("resource.language.fr_fr", "fr_fr"))
+MENU = (("resource.language.en_gb", "en_gb"), ("resource.language.fr_fr", "fr_fr"), ("resource.language.hu_hu", "hu_hu"))
 
 _TABLES = {}  # (add-on folder, language): {number: text}
 _ENTRY = re.compile(r'msgctxt "#(\d+)"\s*\nmsgid "((?:[^"\\]|\\.)*)"\s*\nmsgstr "((?:[^"\\]|\\.)*)"')
@@ -48,7 +48,7 @@ def table(folder, language):
 
 
 def chosen(addon):
-    """"en" or "fr", as « Language » says; None if it cannot be read (not in Kodi)."""
+    """"en", "fr" or "hu", as « Language » says; None if it cannot be read (not in Kodi)."""
     try:
         k = addon.getSettingInt("language")
     except Exception:  # noqa: BLE001 - no such setting here
@@ -72,8 +72,8 @@ def sayer(addon, language=None):
 
 
 def language_of(say):
-    """"fr" or "en": the language a say function speaks (Kodi's own: by its word for « Language »)."""
-    return getattr(say, "language", None) or ("fr" if say(32432) == "Langue" else "en")
+    """"fr", "hu" or "en": the language a say function speaks (Kodi's own: by its word for « Language »)."""
+    return getattr(say, "language", None) or {"Langue": "fr", "Nyelv": "hu"}.get(say(32432), "en")
 
 
 def percent(say, value):

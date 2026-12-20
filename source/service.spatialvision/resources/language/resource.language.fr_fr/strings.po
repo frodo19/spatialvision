@@ -1141,7 +1141,7 @@ msgid "In the room"
 msgstr ""
 
 msgctxt "#32418"
-msgid "In the walls: the walls and ceiling run through the middle of the speakers, and the scene is slightly larger. Against the walls: the speakers sit against the walls, right up to the ceiling. In the room: all the speakers are inside the room, with space above them."
+msgid "In the walls: the walls and ceiling run through the middle of the speakers, and the scene is slightly larger. Against the walls: the speakers sit against the walls, right up to the ceiling. In the room: all the speakers are inside the room, with space above them. Front view: as Against the walls, seen straight from the front."
 msgstr ""
 
 msgctxt "#32419"
@@ -1282,4 +1282,72 @@ msgstr ""
 
 msgctxt "#32453"
 msgid "This version of Kodi does not include the audio engine Spatial Vision needs. The 3D view cannot be shown."
+msgstr ""
+
+msgctxt "#32454"
+msgid "Front view"
+msgstr ""
+
+msgctxt "#32455"
+msgid "Straight from the front, with the logo and channels in the picture surface"
+msgstr ""
+
+msgctxt "#32456"
+msgid "Studio opacity"
+msgstr ""
+
+msgctxt "#32457"
+msgid "How opaque the room's own lines, walls and grid are, apart from its fill and the speakers"
+msgstr ""
+
+msgctxt "#32458"
+msgid "Against the screen's edge"
+msgstr ""
+
+msgctxt "#32459"
+msgid "The room stands against the screen's side, without the empty margin of the 3D view's window"
+msgstr ""
+
+msgctxt "#32460"
+msgid "Magyar"
+msgstr ""
+
+msgctxt "#32461"
+msgid "Original"
+msgstr ""
+
+msgctxt "#32462"
+msgid "Aligned"
+msgstr ""
+
+msgctxt "#32463"
+msgid "Logo place"
+msgstr ""
+
+msgctxt "#32464"
+msgid "Where the format's logo and the channels stand. On the screen: on the room's picture surface, tilted with its top edge (the front view always has them there)."
+msgstr ""
+
+msgctxt "#32465"
+msgid "In the corner"
+msgstr ""
+
+msgctxt "#32466"
+msgid "On the screen"
+msgstr ""
+
+msgctxt "#32467"
+msgid "Logo opacity"
+msgstr ""
+
+msgctxt "#32468"
+msgid "How opaque the format's logo is."
+msgstr ""
+
+msgctxt "#32469"
+msgid "Channels opacity"
+msgstr ""
+
+msgctxt "#32470"
+msgid "How opaque the channels beside the logo are, such as 7.1.4."
 msgstr ""

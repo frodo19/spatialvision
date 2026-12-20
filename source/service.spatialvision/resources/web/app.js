@@ -1951,7 +1951,7 @@ void main() {
     makeMeters(layoutOf(lookNow)); // the film's, else the settings' (newsNow)
     showHeat();
     // The number of objects beside the logo is the one of the list, at the same moment: in the words of the
-    // language chosen ({"en": [...], "fr": [...]}; a list alone from an add-on before them).
+    // language chosen ({"en": [...], "fr": [...], "hu": [...]}; a list alone from an add-on before them).
     const counts = Array.isArray(info.counts) ? info.counts : info.counts ? info.counts[Lang.now()] || info.counts.en : null;
     const counted = counts && ballsSeen != null
       ? counts[Math.min(ballsSeen, 2)].replace("%d", String(ballsSeen)) : info.words;
@@ -3238,6 +3238,7 @@ void main() {
     sketch(speakersAt([[2, 22], [48, 22], [17, 1], [33, 1]]) + '<path class="walls" d="M5 4h46v32H5z"/>' + listener(28, 24)),
     sketch('<path class="walls" d="M5 4h46v32H5z"/>' + speakersAt([[6, 22], [44, 22], [17, 5], [33, 5]]) + listener(28, 24)),
     sketch('<path class="walls" d="M5 4h46v32H5z"/>' + speakersAt([[7, 22], [43, 22], [17, 10], [33, 10]]) + listener(28, 24)),
+    sketch('<path class="walls" d="M5 4h46v32H5z"/><path class="walls" d="M17 8h22v10H17z"/>' + speakersAt([[6, 22], [44, 22], [17, 5], [33, 5]]) + listener(28, 24)), // front view: seen straight on, the picture surface
   ];
   const percent = (v) => Lang.percent(v);
   function accentRow() { // the four colours, each its name under it
@@ -3263,7 +3264,7 @@ void main() {
     scene: () => [
       [32363, [
         choiceRow({ name: 32021, option: "room", values: [2, 1, 0], words: [32403, 32402, 32401], unders: [32406, 32405, 32404], pictures: [2, 1, 0].map((k) => ROOM_PICTURES[k]) }),
-        choiceRow({ name: 32413, option: "room_frame", values: [0, 1, 2], words: [32414, 32415, 32416], unders: [32419, 32420, 32421], pictures: FRAME_PICTURES }),
+        choiceRow({ name: 32413, option: "room_frame", values: [0, 1, 2, 3], words: [32414, 32415, 32416, 32454], unders: [32419, 32420, 32421, 32455], pictures: FRAME_PICTURES }),
         shownWhen("speaker_stands", choiceRow({ name: 32441, option: "speaker_stands", values: [0, 1, 2], words: [32446, 32447, 32049], unders: [32442, 32445, 32443] })),
         choiceRow({ name: 32213, option: "seat", values: [0, 1, 2, 3], words: [32243, 32244, 32245, 32246], unders: [32247, 32248, 32249, 32250] }),
         slideRow({ name: 32027, option: "seat_opacity", least: 0, lowest: 1, most: 100, step: 5, text: percent }), // never 0: "Aucun" hides it

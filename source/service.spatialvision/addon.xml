@@ -11,6 +11,8 @@
   <extension point="xbmc.addon.metadata">
     <summary lang="en_GB">3D sound visualisation</summary>
     <description lang="en_GB">A real-time 3D scene of the sound. Requires a version of Kodi that includes a spatial audio engine.</description>
+    <summary lang="hu_HU">3D hangvizualizáció</summary>
+    <description lang="hu_HU">A hang valós idejű 3D megjelenítése. Olyan Kodi-verziót igényel, amely tartalmaz térhatású hangmotort.</description>
     <platform>linux</platform>
     <license>GPL-3.0-or-later</license>
     <news>1.0.0

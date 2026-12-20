@@ -527,7 +527,7 @@ class _Plan:
         self.image("white.png", (0, 0, 1920, 1080), BACK, 0.96)  # over what was there
         start = len(self.specs)
         self.room()
-        if scene.pick_frame(scene.FRAME) == "wide":  # the room "tall" or not, as the pairs chosen have it
+        if scene.pick_frame(scene.FRAME) in scene.WIDE_FRAMES:  # the room "tall" or not, as the pairs chosen have it
             self.specs = in_heights(self.specs, start, len(self.specs))
         self.top()
         self.legend()
@@ -745,7 +745,7 @@ def tokens(choice, focus):
             found |= page_tokens("pg%s%%d%%s" % line.name, choice.options(each), each == row)
     if focus[0] == "button":
         found.add(("bcancel", "bsave")[focus[1]])
-    if scene.pick_frame(scene.FRAME) == "wide":  # the room drawn "tall" or not (in_heights())
+    if scene.pick_frame(scene.FRAME) in scene.WIDE_FRAMES:  # the room drawn "tall" or not (in_heights())
         found.add(TALL_TOKENS[scene.room_tall(choice.pairs)])
     return found
 

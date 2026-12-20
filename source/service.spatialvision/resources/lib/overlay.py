@@ -260,6 +260,7 @@ class _Set:
         self.until = 0.0  # the film time its way ends
         self.moving = False  # whether it is on its way when that ends
         self.counted = False  # its way ran out, and that was counted
+        self.stand = False  # its line to the floor is a speaker's dark or light stand (« Pieds des enceintes »)
 
     def is_lit(self, when):
         """Whether it is seen at that film time, once it is shown."""
@@ -295,6 +296,9 @@ class Overlay(Panel):
         # Whether the speakers overhead have one to the floor, and which of the objects: "none",
         # "moving" or "all".
         self._lines, self._object_lines = lines, object_lines
+        # « Pieds des enceintes »: "dark" or "light" in the high room, else None: each speaker at ear height then has
+        # a stand as its line to the floor, seen only while the speaker is (_set(), _plan()).
+        self._stand = stands if not alone and stands in ("dark", "light") and scene_module.FLOATING else None
         self._wave = wave  # « Onde des caissons »: the subwoofers' rings on the floor, in their driver's picture
         self._home = xbmcgui.Window(HOME)
         self.look = None  # no heat map; "cubes" once the cubes are to look otherwise: see set_cubes()
@@ -331,8 +335,7 @@ class Overlay(Panel):
         # « Pieds des enceintes »: in the high room, a stand under each speaker at ear height, up in the air
         # there: its line to the floor and its shadow, dark or as those of a speaker up high, but always seen,
         # as the seat is: part of the room, never called while the film plays. {index: (stem, shadow)}
-        self.stands = {} if alone or stands not in ("dark", "light") or not scene_module.FLOATING else self._stands(
-            stands == "dark")
+        self.stands = {}  # (their own controls once; now the speaker's own: _set())
         # In the order they are drawn: an object at a speaker's place is inside its glass. The lines to
         # the floor go over the subwoofers, as the web page draws them: never cut by a box on the floor.
         sets = [each for slot in self.slots for each in slot.sets]
@@ -402,6 +405,7 @@ class Overlay(Panel):
     def _set(self, index, name, side):
         token = "_%d%s_" % (index, side)
         stem = shadow = None
+        stand = False  # its line to the floor is a stand
         if name is None:  # an object
             pictures = {"ball": _Part(self._image(*self._at["ball"], "ball.png", colorDiffuse=CLEAR))}
             if self._object_lines != "none":
@@ -426,7 +430,19 @@ class Overlay(Panel):
                                          "white.png", colorDiffuse=CLEAR))
                 shadow = _Part(self._image(*self._after(self._at["shadow"], (flat, flat), foot), "shadow.png",
                                            colorDiffuse=CLEAR))
-        return _Set(token, pictures, stem, shadow, self._absent)
+            elif self._stand and z <= EAR and line > 1.0:  # at ear height up in the air: on its stand
+                dark = self._stand == "dark"
+                foot = self._place(across, floor)
+                flat = 100.0 * near * self.ball / BALL
+                thick = flat * STAND_WIDTH * self._at["shadow"][2] / self._at["stem"][2] if dark else 100.0
+                stem = _Part(self._image(*self._after(self._at["stem"], (thick, max(0.2, 100.0 * line / STEM)), foot),
+                                         "stand.png" if dark else "white.png", colorDiffuse=CLEAR))
+                shadow = _Part(self._image(*self._after(self._at["shadow"], (flat, flat), foot), "shadow.png",
+                                           colorDiffuse=CLEAR))
+                stand = True
+        made = _Set(token, pictures, stem, shadow, self._absent)
+        made.stand = stand
+        return made
 
     def _stands(self, dark):
         """{index: (stem, shadow)} of the speakers at ear height whose line to the floor is long enough: made
@@ -850,7 +866,12 @@ class Overlay(Panel):
             if "box" in spare.pictures and not unseen:
                 boxed = there(1.0)
             raised = spare.lined and not unseen
-            if raised:
+            if raised and spare.stand and self._stand == "dark":  # opaque white bar, black shadow: only as lit as it is
+                same = [(float(light[0] > 0.0),) for light in lights]
+                dim = [(STAND_SHADOW * light[0],) for light in same]
+                stem = _fades(same, *_legs(same)[:2], (WHITE, WHITE))
+                shadow = _fades(dim, *_legs(dim)[:2], ((0, 0, 0), (0, 0, 0)))
+            elif raised:
                 stem, shadow = lit(STEM_LIGHT), lit(SHADOW_LIGHT)
             spare.speed, spare.moving, spare.until = 0.0, False, when + lasts
         else:

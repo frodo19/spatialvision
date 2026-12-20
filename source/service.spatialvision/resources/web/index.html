@@ -27,7 +27,7 @@ try {
   // The page's language (lang.js), at once: the one chosen on this device, else English.
   let lang = null;
   try { lang = localStorage.getItem("spatialvision.language"); } catch (e) {}
-  if (lang !== "en" && lang !== "fr") lang = "en";
+  if (lang !== "en" && lang !== "fr" && lang !== "hu") lang = "en";
   document.documentElement.lang = lang;
 } catch (e) {}</script>
 <title>Spatial Vision</title>
@@ -177,7 +177,7 @@ try {
         <p class="scope" data-i18n="device_only">This device only</p>
         <!-- The page's language (lang.js): each name in its own language. -->
         <div class="card"><h3 data-i18n="language">Language</h3>
-          <div class="row"><div class="seg languages" role="group" aria-label="Language" data-i18n-label="language"><button type="button" data-lang="en" lang="en" aria-pressed="false">English</button><button type="button" data-lang="fr" lang="fr" aria-pressed="false">Français</button></div></div>
+          <div class="row"><div class="seg languages" role="group" aria-label="Language" data-i18n-label="language"><button type="button" data-lang="en" lang="en" aria-pressed="false">English</button><button type="button" data-lang="fr" lang="fr" aria-pressed="false">Français</button><button type="button" data-lang="hu" lang="hu" aria-pressed="false">Magyar</button></div></div>
         </div>
         <div class="card"><h3 data-i18n="room">Room</h3>
           <div class="switch live black-room"><span data-i18n="black_background">Black background</span><i></i></div>
