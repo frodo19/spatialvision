@@ -1,0 +1,1337 @@
+# Spatial Vision
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: hu_hu\n"
+
+msgctxt "#32000"
+msgid "Display"
+msgstr "Megjelenés"
+
+msgctxt "#32002"
+msgid "Position"
+msgstr "Pozíció"
+
+msgctxt "#32003"
+msgid "Bottom right"
+msgstr "Jobbra lent"
+
+msgctxt "#32004"
+msgid "Bottom left"
+msgstr "Balra lent"
+
+msgctxt "#32005"
+msgid "Top right"
+msgstr "Jobbra fent"
+
+msgctxt "#32006"
+msgid "Top left"
+msgstr "Balra fent"
+
+msgctxt "#32007"
+msgid "Size"
+msgstr "Méret"
+
+msgctxt "#32008"
+msgid "A/V sync (ms)"
+msgstr "A/V szinkron (ms)"
+
+msgctxt "#32009"
+msgid "Audio source"
+msgstr "Hangforrás"
+
+msgctxt "#32010"
+msgid "Prefer the immersive track"
+msgstr "Az immerzív sáv előnyben"
+
+msgctxt "#32011"
+msgid "Streamed videos"
+msgstr "Streamelt videók"
+
+msgctxt "#32012"
+msgid "Style"
+msgstr "Stílus"
+
+msgctxt "#32013"
+msgid "Glass"
+msgstr "Üveg"
+
+msgctxt "#32014"
+msgid "Solid"
+msgstr "Tömör"
+
+msgctxt "#32015"
+msgid "Automatic"
+msgstr "Automatikus"
+
+msgctxt "#32016"
+msgid "Height markers: speakers"
+msgstr "Magasságjelölők: hangfalak"
+
+msgctxt "#32017"
+msgid "Scene appearance"
+msgstr "A jelenet megjelenése"
+
+msgctxt "#32018"
+msgid "Custom"
+msgstr "Egyéni"
+
+msgctxt "#32019"
+msgid "Picture area"
+msgstr "Képfelület"
+
+msgctxt "#32020"
+msgid "Picture area opacity"
+msgstr "Képfelület átlátszatlansága"
+
+msgctxt "#32021"
+msgid "Height"
+msgstr "Magasság"
+
+msgctxt "#32023"
+msgid "Background opacity"
+msgstr "Háttér átlátszatlansága"
+
+msgctxt "#32024"
+msgid "0 Objects"
+msgstr "0 objektum"
+
+msgctxt "#32025"
+msgid "1 Object"
+msgstr "1 objektum"
+
+msgctxt "#32026"
+msgid "%d Objects"
+msgstr "%d objektum"
+
+msgctxt "#32027"
+msgid "Seat opacity"
+msgstr "Ülés átlátszatlansága"
+
+msgctxt "#32028"
+msgid "General"
+msgstr "Általános"
+
+msgctxt "#32029"
+msgid "Appearance"
+msgstr "Megjelenés"
+
+msgctxt "#32030"
+msgid "Window"
+msgstr "Ablak"
+
+msgctxt "#32031"
+msgid "3D scene"
+msgstr "3D jelenet"
+
+msgctxt "#32032"
+msgid "Objects only"
+msgstr "Csak objektumok"
+
+msgctxt "#32033"
+msgid "Style for immersive sound"
+msgstr "Stílus immerzív hanghoz"
+
+msgctxt "#32034"
+msgid "Fog"
+msgstr "Köd"
+
+msgctxt "#32035"
+msgid "Motion"
+msgstr "Mozgás"
+
+msgctxt "#32036"
+msgid "Height markers: objects"
+msgstr "Magasságjelölők: objektumok"
+
+msgctxt "#32037"
+msgid "Heatmap"
+msgstr "Hőtérkép"
+
+msgctxt "#32038"
+msgid "Heatmap mode"
+msgstr "Hőtérkép módja"
+
+msgctxt "#32039"
+msgid "Style for multichannel sound"
+msgstr "Stílus többcsatornás hanghoz"
+
+msgctxt "#32040"
+msgid "Floor glow"
+msgstr "Padlófény"
+
+msgctxt "#32041"
+msgid "Original mix"
+msgstr "Eredeti keverés"
+
+msgctxt "#32042"
+msgid "Floor orbs"
+msgstr "Padlógömbök"
+
+msgctxt "#32043"
+msgid "Heatmap appearance"
+msgstr "A hőtérkép megjelenése"
+
+msgctxt "#32044"
+msgid "VU meter"
+msgstr "VU-mérő"
+
+msgctxt "#32045"
+msgid "Weather"
+msgstr "Időjárás"
+
+msgctxt "#32046"
+msgid "Audio format logo"
+msgstr "Hangformátum logója"
+
+msgctxt "#32047"
+msgid "Object count"
+msgstr "Objektumok száma"
+
+msgctxt "#32048"
+msgid "Channel layout"
+msgstr "Csatornakiosztás"
+
+msgctxt "#32049"
+msgid "Hidden"
+msgstr "Rejtve"
+
+msgctxt "#32050"
+msgid "Moving objects"
+msgstr "Mozgó objektumok"
+
+msgctxt "#32051"
+msgid "All objects"
+msgstr "Minden objektum"
+
+msgctxt "#32052"
+msgid "Multi-screen"
+msgstr "Több képernyő"
+
+msgctxt "#32053"
+msgid "Web page"
+msgstr "Weboldal"
+
+msgctxt "#32054"
+msgid "Show on a tablet, phone or PC"
+msgstr "Megjelenítés tableten, telefonon vagy számítógépen"
+
+msgctxt "#32055"
+msgid "Port"
+msgstr "Port"
+
+msgctxt "#32056"
+msgid "Page address"
+msgstr "Az oldal címe"
+
+msgctxt "#32057"
+msgid "Open this address in a web browser on a tablet, phone or PC on your home network:"
+msgstr "Nyisd meg ezt a címet a böngészőben egy tableten, telefonon vagy számítógépen az otthoni hálózaton:"
+
+msgctxt "#32058"
+msgid "Or scan the QR code with your camera."
+msgstr "Vagy olvasd be a QR-kódot a kamerával."
+
+msgctxt "#32059"
+msgid "First turn on “Show on a tablet, phone or PC” in the add-on settings."
+msgstr "Először kapcsold be a „Megjelenítés tableten, telefonon vagy számítógépen” beállítást a kiegészítő beállításaiban."
+
+msgctxt "#32060"
+msgid "Remote"
+msgstr "Távirányító"
+
+msgctxt "#32061"
+msgid "Key to show or hide the 3D view"
+msgstr "Gomb a 3D nézet megjelenítéséhez vagy elrejtéséhez"
+
+msgctxt "#32063"
+msgid "Key assigned: long press"
+msgstr "Hozzárendelt gomb: hosszú nyomás"
+
+msgctxt "#32064"
+msgid "Key assigned: short press"
+msgstr "Hozzárendelt gomb: rövid nyomás"
+
+msgctxt "#32065"
+msgid "Choose another key"
+msgstr "Másik gomb választása"
+
+msgctxt "#32066"
+msgid "Remove the key"
+msgstr "A gomb eltávolítása"
+
+msgctxt "#32067"
+msgid "Press the key you want to use"
+msgstr "Nyomd meg a használni kívánt gombot"
+
+msgctxt "#32068"
+msgid "During playback, it will show or hide the 3D view. Press Back to cancel."
+msgstr "Lejátszás közben megjeleníti vagy elrejti a 3D nézetet. A Vissza gombbal megszakíthatod."
+
+msgctxt "#32069"
+msgid "No key was pressed."
+msgstr "Nem nyomtál meg gombot."
+
+msgctxt "#32070"
+msgid "Kodi does not recognise this key. Try another one."
+msgstr "A Kodi nem ismeri fel ezt a gombot. Próbálj egy másikat."
+
+msgctxt "#32071"
+msgid "Long press (recommended: the key keeps its usual function)"
+msgstr "Hosszú nyomás (ajánlott: a gomb megtartja a megszokott funkcióját)"
+
+msgctxt "#32072"
+msgid "Short press (during playback, the key will only do this)"
+msgstr "Rövid nyomás (lejátszás közben a gomb csak ezt fogja csinálni)"
+
+msgctxt "#32073"
+msgid "This remote only supports short presses, so during playback this key will do nothing but show or hide the 3D view. Continue?"
+msgstr "Ez a távirányító csak rövid nyomást ismer, ezért lejátszás közben ez a gomb csak a 3D nézetet jeleníti meg vagy rejti el. Folytatod?"
+
+msgctxt "#32074"
+msgid "During playback, this key is already used for “%s”. Replace it?"
+msgstr "Lejátszás közben ezt a gombot már a(z) „%s” használja. Lecseréled?"
+
+msgctxt "#32075"
+msgid "Done. During playback, a long press on this key shows or hides the 3D view."
+msgstr "Kész. Lejátszás közben a gomb hosszú nyomása megjeleníti vagy elrejti a 3D nézetet."
+
+msgctxt "#32076"
+msgid "Done. During playback, this key shows or hides the 3D view."
+msgstr "Kész. Lejátszás közben ez a gomb megjeleníti vagy elrejti a 3D nézetet."
+
+msgctxt "#32077"
+msgid "Key removed"
+msgstr "A gomb eltávolítva"
+
+msgctxt "#32078"
+msgid "The keymap file %s could not be read, so it has been left unchanged."
+msgstr "A(z) %s billentyűkiosztás-fájlt nem sikerült beolvasni, ezért változatlanul maradt."
+
+msgctxt "#32079"
+msgid "Stop"
+msgstr "Leállítás"
+
+msgctxt "#32080"
+msgid "Try again"
+msgstr "Újra"
+
+msgctxt "#32081"
+msgid "Remember the last choice"
+msgstr "Az utolsó választás megjegyzése"
+
+msgctxt "#32082"
+msgid "Synchronisation"
+msgstr "Szinkron"
+
+msgctxt "#32083"
+msgid "Speakers"
+msgstr "Hangfalak"
+
+msgctxt "#32084"
+msgid "Layout"
+msgstr "Kiosztás"
+
+msgctxt "#32085"
+msgid "Set up the speaker layout"
+msgstr "A hangfalak kiosztásának beállítása"
+
+msgctxt "#32087"
+msgid "Rounded corners"
+msgstr "Lekerekített sarkok"
+
+msgctxt "#32088"
+msgid "Header"
+msgstr "Fejléc"
+
+msgctxt "#32089"
+msgid "Window appearance"
+msgstr "Az ablak megjelenése"
+
+msgctxt "#32102"
+msgid "Corner of the picture where the 3D view appears."
+msgstr "A kép azon sarka, ahol a 3D nézet megjelenik."
+
+msgctxt "#32107"
+msgid "Size of the 3D view relative to the picture."
+msgstr "A 3D nézet mérete a képhez képest."
+
+msgctxt "#32108"
+msgid "Corrects an offset between the 3D view and the video. Above 0, the 3D view is ahead."
+msgstr "Kiegyenlíti a 3D nézet és a videó közti eltolódást. 0 felett a 3D nézet siet."
+
+msgctxt "#32110"
+msgid "Uses the immersive audio track, with 3D objects, when the video has one, even while you listen in another language."
+msgstr "Az immerzív hangsávot, a 3D objektumokkal együtt használja, ha a videóban van ilyen, akkor is, ha más nyelven hallgatod."
+
+msgctxt "#32111"
+msgid "Also shows the 3D view for streamed videos: internet streams and video add-ons.[CR]How it works: the audio is read directly from Kodi's buffer, which fills ahead during playback, so nothing is downloaded twice."
+msgstr "A streamelt videókhoz is megjeleníti a 3D nézetet: internetes adásokhoz és videó-kiegészítőkhöz.[CR]Működése: a hangot közvetlenül a Kodi pufferéből olvassa, amely lejátszás közben előre töltődik, így semmi sem töltődik le kétszer."
+
+msgctxt "#32112"
+msgid "Look of the speakers and subwoofers. Automatic: glass for immersive sound, solid for multichannel sound."
+msgstr "A hangfalak és mélyládák kinézete. Automatikus: üveg immerzív hanghoz, tömör többcsatornás hanghoz."
+
+msgctxt "#32116"
+msgid "Line and shadow below the height speakers."
+msgstr "Vonal és árnyék a magassági hangfalak alatt."
+
+msgctxt "#32117"
+msgid "Room (height, position), object and speaker colours, lines below the objects, seat and picture area, with a preview in the room."
+msgstr "A szoba (magasság, pozíció), az objektumok és hangfalak színei, az objektumok alatti vonalak, az ülés és a képfelület, előnézettel a szobában."
+
+msgctxt "#32119"
+msgid "The picture's rectangle on the front wall of the room."
+msgstr "A kép téglalapja a szoba elülső falán."
+
+msgctxt "#32120"
+msgid "Opacity of the picture area, from 1 to 100%."
+msgstr "A képfelület átlátszatlansága, 1-től 100%-ig."
+
+msgctxt "#32121"
+msgid "How the room is drawn, and how precisely it shows height."
+msgstr "A szoba rajza, és hogy milyen pontosan mutatja a magasságot."
+
+msgctxt "#32123"
+msgid "At 0%, the video is fully visible behind the 3D view."
+msgstr "0%-nál a videó teljesen látszik a 3D nézet mögött."
+
+msgctxt "#32127"
+msgid "Opacity of the seat and the listener, from 1 to 100%. To hide them, set the seat to “None” in Scene appearance."
+msgstr "Az ülés és a hallgató átlátszatlansága, 1-től 100%-ig. Elrejtésükhöz állítsd az ülést „Nincs”-re a jelenet megjelenésénél."
+
+msgctxt "#32132"
+msgid "Hides the speakers and subwoofer with immersive sound."
+msgstr "Elrejti a hangfalakat és a mélyládát immerzív hangnál."
+
+msgctxt "#32133"
+msgid "Look of the heatmap for immersive sound (with 3D objects)."
+msgstr "A hőtérkép kinézete immerzív hanghoz (3D objektumokkal)."
+
+msgctxt "#32136"
+msgid "Line and shadow below the objects to show their height: moving objects only, or all of them."
+msgstr "Vonal és árnyék az objektumok alatt, hogy látsszon a magasságuk: csak a mozgóké vagy mindegyiké."
+
+msgctxt "#32138"
+msgid "Replaces the objects and the speakers with a heatmap of the sound."
+msgstr "Az objektumok és a hangfalak helyett a hang hőtérképét mutatja."
+
+msgctxt "#32139"
+msgid "Look of the heatmap for multichannel sound (without 3D objects)."
+msgstr "A hőtérkép kinézete többcsatornás hanghoz (3D objektumok nélkül)."
+
+msgctxt "#32141"
+msgid "Shows the sounds where the mix placed them, not adapted to your speakers."
+msgstr "A hangokat ott mutatja, ahová a keverés tette őket, a te hangfalaidhoz igazítás nélkül."
+
+msgctxt "#32143"
+msgid "Heatmap style for immersive and multichannel sound, and its colours, with a preview in the room."
+msgstr "A hőtérkép stílusa immerzív és többcsatornás hanghoz, és a színei, előnézettel a szobában."
+
+msgctxt "#32146"
+msgid "Shows the audio format logo at the top of the 3D view."
+msgstr "Megjeleníti a hangformátum logóját a 3D nézet tetején."
+
+msgctxt "#32147"
+msgid "Shows the number of active 3D objects at the top of the 3D view."
+msgstr "Megjeleníti az aktív 3D objektumok számát a 3D nézet tetején."
+
+msgctxt "#32148"
+msgid "Shows the channel layout of multichannel tracks at the top of the 3D view."
+msgstr "Megjeleníti a többcsatornás sávok csatornakiosztását a 3D nézet tetején."
+
+msgctxt "#32154"
+msgid "Shows the 3D view in the web browser of any device on your home network, with nothing to install."
+msgstr "Megjeleníti a 3D nézetet az otthoni hálózat bármely eszközének böngészőjében, telepítés nélkül."
+
+msgctxt "#32155"
+msgid "The number at the end of the page address. Change it only if another program already uses it."
+msgstr "Az oldal címének végén álló szám. Csak akkor módosítsd, ha egy másik program már használja."
+
+msgctxt "#32156"
+msgid "Shows the address to type into the browser, and a QR code to scan with a phone or tablet."
+msgstr "Megmutatja a böngészőbe beírandó címet és egy QR-kódot, amit telefonnal vagy tablettel beolvashatsz."
+
+msgctxt "#32161"
+msgid "Choose the remote key that shows or hides the 3D view during playback."
+msgstr "Válaszd ki a távirányító gombját, amely lejátszás közben megjeleníti vagy elrejti a 3D nézetet."
+
+msgctxt "#32181"
+msgid "Keeps the 3D view shown or hidden from one video to the next. It is always hidden when Kodi starts."
+msgstr "A 3D nézet megjelenített vagy rejtett állapotát megtartja egyik videóról a másikra. A Kodi indulásakor mindig rejtve van."
+
+msgctxt "#32185"
+msgid "Number and position of the speakers, subwoofers and height speakers, speaker style and height markers."
+msgstr "A hangfalak, mélyládák és magassági hangfalak száma és helye, a hangfalak stílusa és a magasságjelölők."
+
+msgctxt "#32187"
+msgid "Rounds the corners of the 3D view window."
+msgstr "Lekerekíti a 3D nézet ablakának sarkait."
+
+msgctxt "#32189"
+msgid "Position, size, background, corners and header of the 3D view, with a live preview."
+msgstr "A 3D nézet helye, mérete, háttere, sarkai és fejléce, élő előnézettel."
+
+msgctxt "#32200"
+msgid "Speaker layout"
+msgstr "Hangfalak kiosztása"
+
+msgctxt "#32201"
+msgid "Your setup"
+msgstr "A te rendszered"
+
+msgctxt "#32202"
+msgid "%d base"
+msgstr "%d alap"
+
+msgctxt "#32203"
+msgid "%d subwoofer"
+msgstr "%d mélyláda"
+
+msgctxt "#32204"
+msgid "%d subwoofers"
+msgstr "%d mélyláda"
+
+msgctxt "#32205"
+msgid "%d height"
+msgstr "%d magassági"
+
+msgctxt "#32206"
+msgid "Base layer"
+msgstr "Alapszint"
+
+msgctxt "#32207"
+msgid "Subwoofers"
+msgstr "Mélyládák"
+
+msgctxt "#32208"
+msgid "Height layer"
+msgstr "Magassági szint"
+
+msgctxt "#32209"
+msgid "Pair %d"
+msgstr "%d. pár"
+
+msgctxt "#32210"
+msgid "APPEARANCE"
+msgstr "MEGJELENÉS"
+
+msgctxt "#32212"
+msgid "Markers"
+msgstr "Jelölők"
+
+msgctxt "#32213"
+msgid "Seat"
+msgstr "Ülés"
+
+msgctxt "#32214"
+msgid "Left, right"
+msgstr "Bal, jobb"
+
+msgctxt "#32215"
+msgid "Left, centre, right"
+msgstr "Bal, közép, jobb"
+
+msgctxt "#32216"
+msgid "Front L, C, R · Sides"
+msgstr "Elöl B, K, J · Oldalsók"
+
+msgctxt "#32217"
+msgid "Front L, C, R · Sides · Rear"
+msgstr "Elöl B, K, J · Oldalsók · Hátsók"
+
+msgctxt "#32218"
+msgid "Front L, C, R · Wides · Sides · Rear"
+msgstr "Elöl B, K, J · Szélesek · Oldalsók · Hátsók"
+
+msgctxt "#32219"
+msgid "No subwoofer"
+msgstr "Nincs mélyláda"
+
+msgctxt "#32220"
+msgid "At the front, between the centre and the right"
+msgstr "Elöl, a közép és a jobb oldal között"
+
+msgctxt "#32221"
+msgid "At the front, on each side of the centre"
+msgstr "Elöl, a közép két oldalán"
+
+msgctxt "#32222"
+msgid "At the front, on each side of the centre, and at the back"
+msgstr "Elöl, a közép két oldalán, és hátul"
+
+msgctxt "#32223"
+msgid "At the front and at the back, on each side of the middle"
+msgstr "Elöl és hátul, a közép két oldalán"
+
+msgctxt "#32224"
+msgid "No height speakers"
+msgstr "Nincsenek magassági hangfalak"
+
+msgctxt "#32225"
+msgid "1 pair, set in the row below"
+msgstr "1 pár, az alábbi sorban beállítva"
+
+msgctxt "#32226"
+msgid "%d pairs, set in the rows below"
+msgstr "%d pár, az alábbi sorokban beállítva"
+
+msgctxt "#32227"
+msgid "Front"
+msgstr "Elöl"
+
+msgctxt "#32228"
+msgid "Middle"
+msgstr "Középen"
+
+msgctxt "#32229"
+msgid "Rear"
+msgstr "Hátul"
+
+msgctxt "#32230"
+msgid "Top"
+msgstr "Fent"
+
+msgctxt "#32231"
+msgid "Height"
+msgstr "Magassági"
+
+msgctxt "#32232"
+msgid "On the ceiling, in front of you"
+msgstr "A mennyezeten, előtted"
+
+msgctxt "#32233"
+msgid "On the ceiling, above you"
+msgstr "A mennyezeten, fölötted"
+
+msgctxt "#32234"
+msgid "On the ceiling, behind you"
+msgstr "A mennyezeten, mögötted"
+
+msgctxt "#32235"
+msgid "Above the front speakers, at the top of the wall"
+msgstr "Az elülső hangfalak fölött, a fal tetején"
+
+msgctxt "#32236"
+msgid "Above the side speakers, at the top of the wall"
+msgstr "Az oldalsó hangfalak fölött, a fal tetején"
+
+msgctxt "#32237"
+msgid "Above the rear speakers, at the top of the wall"
+msgstr "A hátsó hangfalak fölött, a fal tetején"
+
+msgctxt "#32238"
+msgid "Glass for immersive sound, solid for multichannel sound"
+msgstr "Üveg immerzív hanghoz, tömör többcsatornás hanghoz"
+
+msgctxt "#32239"
+msgid "Glass speakers and subwoofers"
+msgstr "Üveg hangfalak és mélyládák"
+
+msgctxt "#32240"
+msgid "Solid speakers and subwoofers"
+msgstr "Tömör hangfalak és mélyládák"
+
+msgctxt "#32241"
+msgid "Shown"
+msgstr "Látszik"
+
+msgctxt "#32242"
+msgid "Line and shadow below the height speakers"
+msgstr "Vonal és árnyék a magassági hangfalak alatt"
+
+msgctxt "#32243"
+msgid "Armchair"
+msgstr "Fotel"
+
+msgctxt "#32244"
+msgid "Sofa"
+msgstr "Kanapé"
+
+msgctxt "#32245"
+msgid "Listening position"
+msgstr "Hallgatási pozíció"
+
+msgctxt "#32246"
+msgid "None"
+msgstr "Nincs"
+
+msgctxt "#32247"
+msgid "An armchair in the middle"
+msgstr "Egy fotel középen"
+
+msgctxt "#32248"
+msgid "A three-seat sofa"
+msgstr "Egy háromszemélyes kanapé"
+
+msgctxt "#32249"
+msgid "A glowing dot on the floor, where you sit"
+msgstr "Egy világító pont a padlón, ahol ülsz"
+
+msgctxt "#32250"
+msgid "Nothing in the middle of the room"
+msgstr "Semmi a szoba közepén"
+
+msgctxt "#32251"
+msgid "Base layer"
+msgstr "Alapszint"
+
+msgctxt "#32252"
+msgid "Height: on a wall"
+msgstr "Magassági: a falon"
+
+msgctxt "#32253"
+msgid "Top: on the ceiling"
+msgstr "Fent: a mennyezeten"
+
+msgctxt "#32254"
+msgid "Subwoofer"
+msgstr "Mélyláda"
+
+msgctxt "#32255"
+msgid "Cancel"
+msgstr "Mégse"
+
+msgctxt "#32256"
+msgid "Save"
+msgstr "Mentés"
+
+msgctxt "#32257"
+msgid "Aligned Height"
+msgstr "Igazított magassági"
+
+msgctxt "#32262"
+msgid "At the top of the front wall, in line with the middle Tops"
+msgstr "Az elülső fal tetején, a középső felsők vonalában"
+
+msgctxt "#32263"
+msgid "At the top of the back wall, in line with the middle Tops"
+msgstr "A hátsó fal tetején, a középső felsők vonalában"
+
+msgctxt "#32264"
+msgid "Centre only"
+msgstr "Csak közép"
+
+msgctxt "#32265"
+msgid "Front L, R · Sides"
+msgstr "Elöl B, J · Oldalsók"
+
+msgctxt "#32266"
+msgid "Front L, C, R · Sides · Rear centre"
+msgstr "Elöl B, K, J · Oldalsók · Hátsó közép"
+
+msgctxt "#32267"
+msgid "Front L, R · Rear"
+msgstr "Elöl B, J · Hátsók"
+
+msgctxt "#32300"
+msgid "Heatmap appearance"
+msgstr "A hőtérkép megjelenése"
+
+msgctxt "#32301"
+msgid "Palette"
+msgstr "Paletta"
+
+msgctxt "#32302"
+msgid "Number of colours"
+msgstr "Színek száma"
+
+msgctxt "#32303"
+msgid "Colour %d"
+msgstr "%d. szín"
+
+msgctxt "#32304"
+msgid "Preview"
+msgstr "Előnézet"
+
+msgctxt "#32305"
+msgid "Immersive sound"
+msgstr "Immerzív hang"
+
+msgctxt "#32306"
+msgid "Multichannel sound"
+msgstr "Többcsatornás hang"
+
+msgctxt "#32307"
+msgid "Green, yellow, orange and red, as on a VU meter"
+msgstr "Zöld, sárga, narancs és piros, mint a VU-mérőn"
+
+msgctxt "#32308"
+msgid "From blue to red, as on a weather map"
+msgstr "Kéktől pirosig, mint egy időjárástérképen"
+
+msgctxt "#32309"
+msgid "Your own colours, from the quietest sound to the loudest"
+msgstr "Saját színek, a leghalkabb hangtól a leghangosabbig"
+
+msgctxt "#32310"
+msgid "Blended from the quietest sound to the loudest"
+msgstr "Átmenet a leghalkabb hangtól a leghangosabbig"
+
+msgctxt "#32311"
+msgid "For the quietest sound"
+msgstr "A leghalkabb hanghoz"
+
+msgctxt "#32312"
+msgid "For the loudest sound"
+msgstr "A leghangosabb hanghoz"
+
+msgctxt "#32313"
+msgid "In between"
+msgstr "Köztes"
+
+msgctxt "#32314"
+msgid "Style: %s"
+msgstr "Stílus: %s"
+
+msgctxt "#32315"
+msgid "Neon"
+msgstr "Neon"
+
+msgctxt "#32316"
+msgid "Cyan, indigo, magenta, then white as the level rises"
+msgstr "Ciánkék, indigó, bíbor, majd fehér a szint emelkedésével"
+
+msgctxt "#32320"
+msgid "Scene appearance"
+msgstr "A jelenet megjelenése"
+
+msgctxt "#32321"
+msgid "Colour"
+msgstr "Szín"
+
+msgctxt "#32322"
+msgid "Default"
+msgstr "Alapértelmezett"
+
+msgctxt "#32323"
+msgid "Sky blue at ear height, orange at the ceiling"
+msgstr "Égkék fülmagasságban, narancs a mennyezeten"
+
+msgctxt "#32324"
+msgid "Your own colours, from ear height to the ceiling"
+msgstr "Saját színek, fülmagasságtól a mennyezetig"
+
+msgctxt "#32325"
+msgid "Blended by height, from ear height to the ceiling"
+msgstr "Átmenet magasság szerint, fülmagasságtól a mennyezetig"
+
+msgctxt "#32326"
+msgid "One colour at every height"
+msgstr "Egy szín minden magasságban"
+
+msgctxt "#32327"
+msgid "At ear height"
+msgstr "Fülmagasságban"
+
+msgctxt "#32328"
+msgid "At the ceiling"
+msgstr "A mennyezeten"
+
+msgctxt "#32329"
+msgid "Higher up"
+msgstr "Feljebb"
+
+msgctxt "#32330"
+msgid "At every height"
+msgstr "Minden magasságban"
+
+msgctxt "#32331"
+msgid "No line below the objects"
+msgstr "Nincs vonal az objektumok alatt"
+
+msgctxt "#32332"
+msgid "Line and shadow below moving objects"
+msgstr "Vonal és árnyék a mozgó objektumok alatt"
+
+msgctxt "#32333"
+msgid "Line and shadow below every elevated object"
+msgstr "Vonal és árnyék minden megemelt objektum alatt"
+
+msgctxt "#32334"
+msgid "Quiet"
+msgstr "Halk"
+
+msgctxt "#32335"
+msgid "Loud"
+msgstr "Hangos"
+
+msgctxt "#32340"
+msgid "Red"
+msgstr "Piros"
+
+msgctxt "#32341"
+msgid "Orange"
+msgstr "Narancs"
+
+msgctxt "#32342"
+msgid "Amber"
+msgstr "Borostyán"
+
+msgctxt "#32343"
+msgid "Yellow"
+msgstr "Sárga"
+
+msgctxt "#32344"
+msgid "Lime"
+msgstr "Lime"
+
+msgctxt "#32345"
+msgid "Green"
+msgstr "Zöld"
+
+msgctxt "#32346"
+msgid "Emerald"
+msgstr "Smaragd"
+
+msgctxt "#32347"
+msgid "Turquoise"
+msgstr "Türkiz"
+
+msgctxt "#32348"
+msgid "Cyan"
+msgstr "Ciánkék"
+
+msgctxt "#32349"
+msgid "Sky blue"
+msgstr "Égkék"
+
+msgctxt "#32350"
+msgid "Blue"
+msgstr "Kék"
+
+msgctxt "#32351"
+msgid "Indigo"
+msgstr "Indigó"
+
+msgctxt "#32352"
+msgid "Violet"
+msgstr "Ibolya"
+
+msgctxt "#32353"
+msgid "Magenta"
+msgstr "Bíbor"
+
+msgctxt "#32354"
+msgid "Pink"
+msgstr "Rózsaszín"
+
+msgctxt "#32355"
+msgid "White"
+msgstr "Fehér"
+
+msgctxt "#32360"
+msgid "Customise"
+msgstr "Testreszabás"
+
+msgctxt "#32361"
+msgid "Objects"
+msgstr "Objektumok"
+
+msgctxt "#32362"
+msgid "Speakers"
+msgstr "Hangfalak"
+
+msgctxt "#32363"
+msgid "Room"
+msgstr "Szoba"
+
+msgctxt "#32364"
+msgid "Their colour by height, and the lines below them"
+msgstr "Színük magasság szerint, és az alattuk lévő vonalak"
+
+msgctxt "#32365"
+msgid "Their colour by level, and whether they are shown"
+msgstr "Színük hangerő szerint, és hogy látszanak-e"
+
+msgctxt "#32366"
+msgid "Opacity of the seat and the listener"
+msgstr "Az ülés és a hallgató átlátszatlansága"
+
+msgctxt "#32367"
+msgid "Colour"
+msgstr "Szín"
+
+msgctxt "#32368"
+msgid "Dark green, green, yellow, then red as the level rises"
+msgstr "Sötétzöld, zöld, sárga, majd piros a szint emelkedésével"
+
+msgctxt "#32370"
+msgid "With speakers"
+msgstr "Hangfalakkal"
+
+msgctxt "#32371"
+msgid "Objects only"
+msgstr "Csak objektumok"
+
+msgctxt "#32372"
+msgid "The speakers and subwoofer stay visible with the objects"
+msgstr "A hangfalak és a mélyláda látszanak az objektumokkal együtt"
+
+msgctxt "#32373"
+msgid "Speakers and subwoofer hidden: only the objects remain"
+msgstr "A hangfalak és a mélyláda rejtve: csak az objektumok maradnak"
+
+msgctxt "#32374"
+msgid "To hide it, set the seat to “None”"
+msgstr "Elrejtéséhez állítsd az ülést „Nincs”-re"
+
+msgctxt "#32376"
+msgid "Moving"
+msgstr "Mozgó"
+
+msgctxt "#32377"
+msgid "Speaker position, seat, picture area and opacity"
+msgstr "A hangfalak helye, az ülés, a képfelület és az átlátszatlanság"
+
+msgctxt "#32378"
+msgid "A coloured haze that fills the room"
+msgstr "Színes köd, amely betölti a szobát"
+
+msgctxt "#32379"
+msgid "Each moving sound, with its trail"
+msgstr "Minden mozgó hang, a nyomával együtt"
+
+msgctxt "#32380"
+msgid "The floor coloured by what each speaker plays"
+msgstr "A padló színe aszerint, hogy az egyes hangfalak mit játszanak"
+
+msgctxt "#32381"
+msgid "Orbs on the floor that grow with the sound"
+msgstr "Gömbök a padlón, amelyek a hanggal nőnek"
+
+msgctxt "#32382"
+msgid "Animation"
+msgstr "Animáció"
+
+msgctxt "#32383"
+msgid "Corners"
+msgstr "Sarkok"
+
+msgctxt "#32384"
+msgid "Rounded"
+msgstr "Lekerekített"
+
+msgctxt "#32385"
+msgid "Square"
+msgstr "Éles"
+
+msgctxt "#32386"
+msgid "Shown"
+msgstr "Látszik"
+
+msgctxt "#32387"
+msgid "Hidden"
+msgstr "Rejtve"
+
+msgctxt "#32388"
+msgid "Corner of the picture where the 3D view appears"
+msgstr "A kép azon sarka, ahol a 3D nézet megjelenik"
+
+msgctxt "#32389"
+msgid "Size of the 3D view relative to the picture"
+msgstr "A 3D nézet mérete a képhez képest"
+
+msgctxt "#32390"
+msgid "At 0%, the video shows through the 3D view"
+msgstr "0%-nál a videó átlátszik a 3D nézeten"
+
+msgctxt "#32391"
+msgid "The window's corners are rounded"
+msgstr "Az ablak sarkai le vannak kerekítve"
+
+msgctxt "#32392"
+msgid "The window's corners are square"
+msgstr "Az ablak sarkai élesek"
+
+msgctxt "#32393"
+msgid "At the top left of the 3D view"
+msgstr "A 3D nézet bal felső részén"
+
+msgctxt "#32394"
+msgid "How many 3D objects are active"
+msgstr "Hány 3D objektum aktív"
+
+msgctxt "#32395"
+msgid "Preview at actual size"
+msgstr "Előnézet valós méretben"
+
+msgctxt "#32396"
+msgid "Shown"
+msgstr "Látszik"
+
+msgctxt "#32397"
+msgid "Hidden"
+msgstr "Rejtve"
+
+msgctxt "#32398"
+msgid "The picture's rectangle on the front wall"
+msgstr "A kép téglalapja az elülső falon"
+
+msgctxt "#32399"
+msgid "No rectangle on the front wall"
+msgstr "Nincs téglalap az elülső falon"
+
+msgctxt "#32400"
+msgid "To hide it, choose “Hidden”"
+msgstr "Elrejtéséhez válaszd a „Rejtve” lehetőséget"
+
+msgctxt "#32401"
+msgid "On the floor"
+msgstr "A padlón"
+
+msgctxt "#32402"
+msgid "Listening plane"
+msgstr "Hallgatási sík"
+
+msgctxt "#32403"
+msgid "On stands"
+msgstr "Állványokon"
+
+msgctxt "#32404"
+msgid "Speakers on the floor, below your head: the least precise"
+msgstr "A hangfalak a padlón, a fejed alatt: a legkevésbé pontos"
+
+msgctxt "#32405"
+msgid "Floor and speakers at ear height: the most precise"
+msgstr "A padló és a hangfalak fülmagasságban: a legpontosabb"
+
+msgctxt "#32406"
+msgid "Speakers at ear height: precise and lifelike"
+msgstr "A hangfalak fülmagasságban: pontos és élethű"
+
+msgctxt "#32407"
+msgid "Centred Height"
+msgstr "Középre igazított magassági"
+
+msgctxt "#32408"
+msgid "Against the front wall, under the ceiling"
+msgstr "Az elülső falnál, a mennyezet alatt"
+
+msgctxt "#32409"
+msgid "Against the back wall, under the ceiling"
+msgstr "A hátsó falnál, a mennyezet alatt"
+
+msgctxt "#32410"
+msgid "Room opacity"
+msgstr "A szoba átlátszatlansága"
+
+msgctxt "#32411"
+msgid "Opacity of the room, up to its outer lines, from 0 to 100%. At 100%, the video no longer shows through it."
+msgstr "A szoba átlátszatlansága a külső vonalaiig, 0-tól 100%-ig. 100%-nál a videó már nem látszik át rajta."
+
+msgctxt "#32412"
+msgid "At 100%, the video no longer shows through"
+msgstr "100%-nál a videó már nem látszik át"
+
+msgctxt "#32413"
+msgid "Position"
+msgstr "Pozíció"
+
+msgctxt "#32414"
+msgid "In the walls"
+msgstr "A falakban"
+
+msgctxt "#32415"
+msgid "Against the walls"
+msgstr "A falaknál"
+
+msgctxt "#32416"
+msgid "In the room"
+msgstr "A szobában"
+
+msgctxt "#32418"
+msgid "In the walls: the walls and ceiling run through the middle of the speakers, and the scene is slightly larger. Against the walls: the speakers sit against the walls, right up to the ceiling. In the room: all the speakers are inside the room, with space above them. Front view: as Against the walls, seen straight from the front."
+msgstr "A falakban: a falak és a mennyezet a hangfalak közepén futnak át, és a jelenet kicsit nagyobb. A falaknál: a hangfalak a falakhoz simulnak, egészen a mennyezetig. A szobában: az összes hangfal a szobán belül van, fölöttük hellyel. Szemből: mint a Falaknál, de egyenesen elölről nézve."
+
+msgctxt "#32419"
+msgid "Walls and ceiling run through the speakers"
+msgstr "A falak és a mennyezet átfutnak a hangfalakon"
+
+msgctxt "#32420"
+msgid "Speakers against the walls, up to the ceiling"
+msgstr "A hangfalak a falaknál, a mennyezetig"
+
+msgctxt "#32421"
+msgid "Speakers in the room, with space above them"
+msgstr "A hangfalak a szobában, fölöttük hellyel"
+
+msgctxt "#32422"
+msgid "Subwoofer wave"
+msgstr "Mélyláda-hullám"
+
+msgctxt "#32423"
+msgid "Bass rings on the floor around the subwoofers"
+msgstr "Mélyhang-gyűrűk a padlón a mélyládák körül"
+
+msgctxt "#32424"
+msgid "The subwoofers light up, with no rings on the floor"
+msgstr "A mélyládák felvillannak, gyűrűk nélkül a padlón"
+
+msgctxt "#32425"
+msgid "Shows or hides the rings on the floor around the subwoofers when the bass plays."
+msgstr "Megjeleníti vagy elrejti a padlón a mélyládák körüli gyűrűket, amikor a mélyhang szól."
+
+msgctxt "#32426"
+msgid "Accent colour"
+msgstr "Kiemelőszín"
+
+msgctxt "#32427"
+msgid "The colour of the selection in the settings windows and on the web page."
+msgstr "A kijelölés színe a beállító ablakokban és a weboldalon."
+
+msgctxt "#32428"
+msgid "Indigo"
+msgstr "Indigó"
+
+msgctxt "#32429"
+msgid "Graphite"
+msgstr "Grafit"
+
+msgctxt "#32430"
+msgid "Burgundy"
+msgstr "Bordó"
+
+msgctxt "#32431"
+msgid "Royal blue"
+msgstr "Királykék"
+
+msgctxt "#32432"
+msgid "Language"
+msgstr "Nyelv"
+
+msgctxt "#32433"
+msgid "Language of Spatial Vision, its windows, messages and this settings menu (after Kodi restarts). The web page has its own setting."
+msgstr "A Spatial Vision nyelve, az ablakai, üzenetei és ez a beállítómenü (a Kodi újraindítása után). A weboldalnak külön beállítása van."
+
+msgctxt "#32434"
+msgid "English"
+msgstr "English"
+
+msgctxt "#32435"
+msgid "Français"
+msgstr "Français"
+
+msgctxt "#32436"
+msgid "%d subwoofers"
+msgstr "%d mélyláda"
+
+msgctxt "#32437"
+msgid "The settings menu will switch to English the next time Kodi starts. Restart Kodi now?"
+msgstr "A beállítómenü a Kodi következő indításakor magyarra vált. Újraindítod most a Kodit?"
+
+msgctxt "#32438"
+msgid "Yes"
+msgstr "Igen"
+
+msgctxt "#32439"
+msgid "Later"
+msgstr "Később"
+
+msgctxt "#32440"
+msgid "For multichannel tracks, beside the logo"
+msgstr "Többcsatornás sávoknál, a logó mellett"
+
+msgctxt "#32441"
+msgid "Speaker stands"
+msgstr "Hangfal-állványok"
+
+msgctxt "#32442"
+msgid "A dark grey stand links each speaker to the floor"
+msgstr "Sötétszürke állvány köti a hangfalakat a padlóhoz"
+
+msgctxt "#32443"
+msgid "Speakers with no stand, at head height"
+msgstr "Állvány nélküli hangfalak, fejmagasságban"
+
+msgctxt "#32444"
+msgid "Shows a stand under the speakers at ear height, in the “On stands” room: dark, light or hidden."
+msgstr "Állványt mutat a fülmagasságban lévő hangfalak alatt, az „Állványokon” szobában: sötétet, világosat, vagy rejtve."
+
+msgctxt "#32445"
+msgid "A light line links each speaker to the floor"
+msgstr "Világos vonal köti a hangfalakat a padlóhoz"
+
+msgctxt "#32446"
+msgid "Dark"
+msgstr "Sötét"
+
+msgctxt "#32447"
+msgid "Light"
+msgstr "Világos"
+
+msgctxt "#32448"
+msgid "Surrounds"
+msgstr "Surround hangfalak"
+
+msgctxt "#32449"
+msgid "At the sides"
+msgstr "Oldalt"
+
+msgctxt "#32450"
+msgid "Set back"
+msgstr "Hátrébb"
+
+msgctxt "#32451"
+msgid "At 90°, on either side of you"
+msgstr "90°-nál, két oldalt melletted"
+
+msgctxt "#32452"
+msgid "At 110°, slightly behind you"
+msgstr "110°-nál, kissé mögötted"
+
+msgctxt "#32453"
+msgid "This version of Kodi does not include the audio engine Spatial Vision needs. The 3D view cannot be shown."
+msgstr "A Kodi ezen verziója nem tartalmazza a Spatial Vision által igényelt hangmotort. A 3D nézet nem jeleníthető meg."
+
+msgctxt "#32454"
+msgid "Front view"
+msgstr "Szemből"
+
+msgctxt "#32455"
+msgid "Straight from the front, with the logo and channels in the picture surface"
+msgstr "Egyenesen elölről, a logóval és a csatornákkal a képfelületen"
+
+msgctxt "#32456"
+msgid "Studio opacity"
+msgstr "Stúdió átlátszatlansága"
+
+msgctxt "#32457"
+msgid "How opaque the room's own lines, walls and grid are, apart from its fill and the speakers"
+msgstr "A szoba saját vonalainak, falainak és rácsának átlátszatlansága, a kitöltésen és a hangfalakon kívül"
+
+msgctxt "#32458"
+msgid "Against the screen's edge"
+msgstr "A képernyő széléhez"
+
+msgctxt "#32459"
+msgid "The room stands against the screen's side, without the empty margin of the 3D view's window"
+msgstr "A szoba a képernyő oldalához simul, a 3D ablak üres szegélye nélkül"
+
+msgctxt "#32460"
+msgid "Magyar"
+msgstr "Magyar"
+
+msgctxt "#32461"
+msgid "Original"
+msgstr "Eredeti"
+
+msgctxt "#32462"
+msgid "Aligned"
+msgstr "Igazítva"
+
+msgctxt "#32463"
+msgid "Logo place"
+msgstr "A logó helye"
+
+msgctxt "#32464"
+msgid "Where the format's logo and the channels stand. On the screen: on the room's picture surface, tilted with its top edge (the front view always has them there)."
+msgstr "Hol áll a hangformátum logója és a csatornák. A képernyőn: a szoba képernyőjén, a felső éllel együtt döntve (a Szemből nézetben mindig ott vannak)."
+
+msgctxt "#32465"
+msgid "In the corner"
+msgstr "Sarokban"
+
+msgctxt "#32466"
+msgid "On the screen"
+msgstr "A képernyőn"

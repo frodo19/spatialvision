@@ -1,0 +1,694 @@
+:root {
+  --bg: #0e1014; --panel: #1c1f26; --line: #343944; --text: #eceff4; --dim: #969eac;
+  --good: #6ec878; --late: #f0a040; --glass: rgba(20, 23, 29, 0.66);
+}
+/* « Couleur d'accentuation » (Kodi's setting accent, app.js applyAccent()): the colour of what is chosen. Indigo first. */
+:root, :root[data-accent="indigo"] {
+  --accent: #5856d6; --accent-rgb: 88, 86, 214; --accent-light: #aeacff; --accent-focus: #c0beff; --accent-pale: #e6e6ff;
+}
+:root[data-accent="graphite"] {
+  --accent: #606a7c; --accent-rgb: 96, 106, 124; --accent-light: #cfd5df; --accent-focus: #d9dee7; --accent-pale: #eef1f5;
+}
+:root[data-accent="bordeaux"] {
+  --accent: #a8243a; --accent-rgb: 168, 36, 58; --accent-light: #ff9aaa; --accent-focus: #ffb3bf; --accent-pale: #ffe6ea;
+}
+:root[data-accent="bleu-roi"] {
+  --accent: #2563eb; --accent-rgb: 37, 99, 235; --accent-light: #93b4ff; --accent-focus: #adc6ff; --accent-pale: #e3ecff;
+}
+.accents button i { background: var(--swatch); }
+.accents button[data-accent="indigo"] { --swatch: #5856d6; }
+.accents button[data-accent="graphite"] { --swatch: #606a7c; }
+.accents button[data-accent="bordeaux"] { --swatch: #a8243a; }
+.accents button[data-accent="bleu-roi"] { --swatch: #2563eb; }
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; }
+
+#app {
+  position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: auto minmax(0, 1fr); gap: 0 18px;
+  padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+           max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+#top { grid-column: 1 / 3; display: flex; align-items: center; gap: 18px; min-height: 66px; padding: 0 6px 10px; }
+#badge { display: flex; align-items: center; gap: 14px; min-width: 0; }
+#logo { height: 46px; width: auto; }
+#words { font-size: 27px; line-height: 1.2; white-space: nowrap; }
+#film { margin-left: auto; text-align: right; min-width: 0; }
+#title { font-weight: 700; font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+#time { font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#sync::before { content: " · "; }
+#sync:empty::before { content: ""; }
+#sync.good { color: var(--good); }
+#sync.late { color: var(--late); }
+.icon {
+  width: 48px; height: 48px; flex: none; border-radius: 14px; border: 2px solid var(--line);
+  background: var(--panel); display: grid; place-items: center; cursor: pointer; padding: 0;
+}
+.icon svg { width: 26px; height: 26px; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The speaker layout, settings and full screen, side by side at the right of the top. */
+#tools { display: flex; gap: 10px; flex: none; }
+/* Until Kodi has told the speaker layout, its button is faint. */
+.icon.speakers[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+/* The 3D view on the main display: lit in the accent colour while it is shown there, faint until Kodi has told. */
+.icon.cast[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.icon.cast[aria-pressed="true"] svg { stroke: #fff; }
+.icon.cast .cube { stroke-width: 1.6; }
+.icon.cast[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+
+#stage { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+#frame { position: relative; flex: 1; min-height: 0; border-radius: 20px; overflow: hidden; background: #111317; }
+#room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#room:active { cursor: grabbing; }
+html:not(.no-lock) #room { cursor: default; } /* locked: it turns with the view buttons only */
+#waiting {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 10px 22px;
+  border-radius: 999px; background: var(--glass); font-size: 18px; white-space: nowrap; pointer-events: none;
+}
+#waiting:empty { display: none; }
+/* While the room is made (« Préparation… »), the add-on's eye over its middle, its ring turning (tools/make_loading.py);
+   app.js places it (loadingLook) and fades what is in the room in as it goes. */
+#loading {
+  position: absolute; left: 50%; top: 42%; width: 30%; transform: translate(-50%, -50%); pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity 0.3s linear, visibility 0s 0.3s;
+}
+#loading.on { opacity: 1; visibility: visible; transition: opacity 0.3s linear; }
+#loading svg { display: block; width: 100%; height: auto; }
+#loading .ring { transform-box: view-box; transform-origin: 50% 50%; animation: loading-turn 2s linear infinite; }
+@keyframes loading-turn { to { transform: rotate(360deg); } }
+#views { display: flex; gap: 12px; padding-top: 14px; flex-wrap: wrap; }
+/* Under the room: the view buttons, then the play bar in the rest of their row, or in a row of its own
+   when that is too narrow (app.js play…). Taken away in « Interface » (html.no-play). */
+#under { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 28px; }
+#views { flex: none; }
+#play { display: flex; align-items: center; gap: 12px; flex: 1 1 380px; min-width: 0; margin-top: 14px; font-variant-numeric: tabular-nums; }
+#app #play[hidden], html.no-play #app #play { display: none; }
+#play .keys { display: flex; align-items: center; gap: 10px; flex: none; }
+#play .pb {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 2px solid var(--line); background: var(--panel);
+  display: grid; place-items: center; padding: 0; cursor: pointer; color: var(--text);
+}
+#play .pb svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#play .pb text { font-size: 7.5px; font-weight: 700; fill: currentColor; stroke: none; }
+#play .pb.main { width: 52px; height: 52px; background: var(--accent); border-color: var(--accent); color: #fff; }
+#play .pb.main svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+#play .pb.main .go, #play .pb.main.held .bars { display: none; }
+#play .pb.main.held .go { display: inline; }
+@media (hover: hover) { #play .pb:not(.main):hover { background: #232833; } }
+#play .t { flex: none; min-width: 4.4ch; font-size: 15px; text-align: center; color: var(--text); }
+#play-track { position: relative; flex: 1; min-width: 80px; height: 30px; cursor: pointer; touch-action: none; outline: none; --at: 0; }
+#play-track::before, #play-track .fill { content: ""; position: absolute; left: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; }
+#play-track::before { right: 0; background: var(--line); }
+#play-track .fill { width: calc(var(--at) * 100%); background: var(--accent); }
+#play-track .knob {
+  position: absolute; top: 50%; left: calc(var(--at) * 100%); width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+#play-track:focus-visible .knob { outline: 3px solid var(--accent-focus); outline-offset: 2px; }
+/* A video whose length is not known (some streams): its time and the buttons only. */
+#play.endless #play-track, #play.endless #play-length { visibility: hidden; }
+
+.pill {
+  border-radius: 999px; border: 2px solid var(--line); background: var(--panel); font-size: 18px;
+  padding: 9px 24px; cursor: pointer; white-space: nowrap;
+}
+.pill.on { background: var(--accent); border-color: var(--accent); font-weight: 700; color: #fff; }
+.pill:disabled { opacity: 0.55; cursor: default; }
+/* The padlock after the view buttons: faint while the room is locked, as most of the time; bright
+   when the room may be turned by hand. */
+#views .pill.lock { flex: none; padding-left: 13px; padding-right: 13px; line-height: 0; color: var(--accent); border-color: var(--accent); }
+#views .pill.lock svg { display: block; width: 1.33em; height: 1.33em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#views .pill.lock .shut, #views .pill.lock.locked .open { display: none; }
+#views .pill.lock.locked .shut { display: inline; }
+#views .pill.lock.locked, #app.full #views .pill.lock.locked { background: none; border-color: transparent; color: var(--dim); opacity: 0.55; }
+#views .pill.lock.locked:hover { opacity: 0.9; }
+small { font-size: 0.7em; color: var(--dim); font-weight: 400; }
+.pill.on small { color: var(--accent-pale); }
+
+#side {
+  background: var(--panel); border-radius: 22px; padding: 18px 22px; overflow: auto;
+  display: flex; flex-direction: column; gap: 16px; min-height: 0;
+}
+h2 { font-size: 16px; color: var(--dim); margin: 0 0 10px; font-weight: 700; }
+.pills { display: flex; gap: 8px; }
+.pills .pill { flex: 1; padding: 9px 10px; font-size: 17px; }
+
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 13px; background: #12151b; }
+.seg.two { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+.seg button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 36px; padding: 6px 6px; border: 0;
+  border-radius: 10px; background: none; color: #b9c0cc; font-size: 14.5px; line-height: 1.15; cursor: pointer;
+}
+.seg button.on { background: var(--accent); color: #fff; font-weight: 700; }
+.seg svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.modes button { min-height: 40px; font-size: 16px; }
+@media (hover: hover) { .seg button:not(.on):hover { background: #232833; color: var(--text); } }
+button:focus-visible, .switch:focus-visible, input:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
+
+#meters { display: grid; grid-template-columns: auto repeat(12, minmax(0, 1fr)); gap: 4px; height: 136px; }
+.meter, .scale { display: flex; flex-direction: column; min-width: 0; }
+/* The levels, in dB, left of the first bar: its top is 0, its foot -70 (app.js FOOT). */
+.scale .ticks { flex: 1; position: relative; width: 26px; }
+.scale .ticks span {
+  position: absolute; right: 6px; width: 18px; height: 1em; margin-top: -0.5em; text-align: right; font-size: 10px; line-height: 1;
+  color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+/* Its mark, centred on the level: on the same rows of the screen as the notch, as thick (app.js notch).
+   No shift by a transform above: it would put the mark between two rows. */
+.scale .ticks span::after { content: ""; position: absolute; left: calc(100% + 2px); top: calc(0.5em - var(--mark, 1px) / 2); width: 3px; height: var(--mark, 1px); background: var(--dim); }
+.meter .bar { flex: 1; position: relative; border-radius: 4px; overflow: hidden; }
+.meter .cells { position: absolute; inset: 0; border-radius: 4px; background: #2a2e37; overflow: hidden; }
+.meter .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; border-radius: 4px; transform-origin: bottom; transform: scaleY(0); will-change: transform; }
+/* The loudest of late (see showPeaks): a shade of its colour behind the level, and a bright line at its top. */
+.meter .shade { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
+.meter .peak { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; display: none; background: #fff; box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.75); }
+html.no-peaks .meter .peak, html.no-peaks .meter .shade { display: none !important; } /* over what showPeaks gives them */
+/* Notches across the cells, one every 10 dB, on the levels of the scale. They let through what is
+   behind the bars, whatever it is; the bright line stays whole. */
+html.no-notches .meter .cells { -webkit-mask-image: none; mask-image: none; }
+/* Where they fall is worked out on the screen's own pixels (app.js notch), so that all are as wide. */
+.meter .cells { -webkit-mask-image: var(--notches, none); mask-image: var(--notches, none); }
+.meter .name, .scale .name { font-size: 11px; color: var(--dim); text-align: center; margin-top: 6px; }
+/* "dB" right under the levels, in the middle of their column. */
+.scale .name { width: 18px; margin-left: auto; margin-right: 6px; text-align: right; white-space: nowrap; } /* "dB" ends where the levels end */
+
+#objects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 17px; }
+#objects li { display: flex; flex: none; align-items: center; gap: 12px; white-space: nowrap; overflow: hidden; } /* never squeezed: a long list scrolls */
+#objects li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* where a line is too long all the same */
+/* Each one as its ball in the room: the same picture, colour and light. The picture has its glow
+   around the ball, so it is drawn larger than its place, which stays that of a 20 px dot. */
+#objects i { width: 20px; height: 20px; flex: none; position: relative; }
+#objects i::before { content: ""; position: absolute; inset: -19.5%; background: var(--ball) center / contain no-repeat; }
+#objects .none { color: var(--dim); }
+#objects .kept { visibility: hidden; } /* a static object's line, kept empty */
+/* Between the static objects and the dynamic ones: a line, with its name. */
+#objects .split { color: var(--dim); font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; gap: 10px; margin: 4px 0 2px; }
+#objects .split b {
+  min-width: 2.3em; padding: 2px 6px; border-radius: 999px; background: #2a2e37; color: var(--text); font-size: 12px; line-height: 1.25;
+  letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums;
+}
+#app.full #objects .split b { background: rgba(255, 255, 255, 0.14); }
+#tally { margin-left: 6px; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#objects .split::before, #objects .split::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.45; }
+#objects .split::before { flex: 0 0 14px; }
+#objects .split em { order: 1; font-style: normal; letter-spacing: 0; text-transform: none; } /* after the line */
+#objects .split:first-child { margin-top: 0; }
+/* The list's title, and at its right: all of them or the first eight, then open or closed. */
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.head h2 { margin: 0 auto 0 0; }
+.mini {
+  height: 28px; min-width: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: #2a2e37;
+  font-size: 13px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.mini span { color: var(--dim); }
+.mini[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.mini[aria-pressed="true"] span { color: var(--accent-pale); }
+.mini.fold { padding: 0; width: 28px; }
+.mini.fold svg { width: 18px; height: 18px; fill: none; stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+section.closed .mini.fold svg { transform: rotate(-90deg); }
+section.closed .head { margin-bottom: 0; }
+section.closed #objects, section.closed #all { display: none; }
+
+.switch {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 18px;
+  border-radius: 999px; background: #2a2e37; font-size: 16px; opacity: 0.6;
+}
+.switch i { width: 54px; height: 30px; border-radius: 15px; background: #464c59; position: relative; flex: none; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+.switch.on i { background: var(--accent); }
+.switch.on i::after { left: 27px; }
+.switch.live { opacity: 1; cursor: pointer; }
+#side .switch.live { margin-top: 8px; padding: 6px 10px 6px 16px; font-size: 15px; }
+#side .pills + .switch.live { margin-top: 10px; }
+/* In black, each kept on its own: the room's background with the bars of the meters... */
+html.black-room #frame { background: #000; }
+html.black-room .meter .cells { background: #000; box-shadow: inset 0 0 0 1px #2a2e37; }
+/* ...and the box of the meters, only when it stands over the room. The rest of the page stays as it is. */
+html.black-meters #app.full #side section[data-part="meters"] { background: #000; }
+
+/* ---- The settings: a panel on the right, the room still in sight on the left. Its title, five tabs, then
+   the tab's cards, which scroll. In each card, rows: a switch, a choice, a slider, colours. */
+#menu {
+  position: fixed; z-index: 5; top: max(12px, env(safe-area-inset-top)); bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right)); width: min(432px, calc(100vw - 24px)); padding: 16px 16px 0;
+  border-radius: 24px; border: 1px solid #2b303b; background: #15181e; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#menu[hidden], #menu [hidden] { display: none !important; }
+.menu-head { display: flex; align-items: center; gap: 10px; flex: none; padding: 0 2px 12px 6px; }
+#menu .menu-head h2 { margin: 0 auto 0 0; color: var(--text); font-size: 21px; }
+/* In full screen, where the buttons at the top are not, the speaker layout's stands beside the close button,
+   and the choice between scene and heat map above the tabs. */
+#app:not(.full) #menu-speakers, #app:not(.full) #menu-cast, #app:not(.full) #menu-mode { display: none; }
+#menu-mode { flex: none; padding-bottom: 12px; }
+.icon.close { width: 40px; height: 40px; border-radius: 12px; }
+.icon.close svg { width: 20px; height: 20px; }
+.icon.close.speakers svg { width: 22px; height: 22px; }
+#tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; flex: none; padding-bottom: 12px; border-bottom: 1px solid #2b303b; }
+#tabs button {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 9px 2px 8px; border: 0; border-radius: 13px;
+  background: none; color: var(--dim); font-size: 12.5px; line-height: 1.1; white-space: nowrap; cursor: pointer;
+}
+#tabs svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#tabs button[aria-selected="true"] { background: rgba(var(--accent-rgb), 0.16); color: var(--accent-light); font-weight: 700; }
+@media (hover: hover) { #tabs button:not([aria-selected="true"]):hover { color: var(--text); background: #1f232b; } }
+#pages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #3a404c transparent; margin: 0 -16px; padding: 12px 16px 18px; }
+/* Whom a tab's choices are for: everyone, or this device alone. */
+.scope { margin: 0 2px 10px; color: var(--dim); font-size: 13.5px; line-height: 1.35; }
+.scope.own { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--accent-light); }
+.scope.own > div { display: flex; gap: 6px; }
+.scope .mini { color: var(--text); }
+/* « Resynchroniser » and « Appliquer partout » act once held (app.js holdToConfirm, --hold from 0 to 1): the
+   accent colour fills them from the left, the ring before their words goes round; done, a flash that fades.
+   The ring's dot says they are to be held. Never a menu or chosen text under a finger that holds. */
+.mini.hold {
+  position: relative; overflow: hidden; isolation: isolate; gap: 6px; padding-left: 8px;
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.mini.hold > span { position: relative; color: var(--text); }
+.mini.hold .fill { position: absolute; inset: 0; z-index: -1; background: var(--accent); transform-origin: left center; transform: scaleX(var(--hold, 0)); pointer-events: none; }
+.mini.hold .ring { position: relative; width: 15px; height: 15px; flex: none; fill: none; stroke-width: 1.7; }
+.mini.hold .ring .track { stroke: currentColor; opacity: 0.4; }
+.mini.hold .ring .arc { stroke: #fff; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--hold, 0)); transform: rotate(-90deg); transform-origin: 8px 8px; }
+.mini.hold .ring .dot { fill: var(--accent-light); }
+.mini.hold.holding, .mini.hold.done { border-color: var(--accent); }
+.mini.hold.holding .ring .dot, .mini.hold.done .ring .dot { fill: #fff; }
+.mini.hold.done .fill { animation: hold-done 0.52s ease-out forwards; }
+@keyframes hold-done { 0% { filter: brightness(1.45); opacity: 1; } 35% { filter: brightness(1.15); opacity: 1; } 100% { filter: none; opacity: 0; } }
+/* A quick tap: the ring beats once (and the toast says it is to be held). */
+.mini.hold.nudge { border-color: var(--accent); }
+.mini.hold.nudge .ring { animation: hold-nudge 0.6s ease-out; }
+@keyframes hold-nudge { 0% { transform: scale(1); } 30% { transform: scale(1.4); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .mini.hold.done .fill, .mini.hold.nudge .ring { animation: none; } }
+/* Whom the next choices are for, after those of everyone: a little apart from them. */
+.cards + .scope { margin-top: 16px; }
+.card { padding: 12px 16px 4px; border-radius: 17px; background: #1e222a; }
+.card + .card, .cards + .card, .card + .cards { margin-top: 10px; }
+#menu h3 { margin: 0 0 2px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--accent); }
+.row, .slide, #menu .switch { padding: 12px 0; border-radius: 0; background: none; opacity: 1; font-size: 16px; }
+.card > * + .row, .card > * + .slide, .card > * + .switch, #choices .switch + .switch { border-top: 1px solid #2d323d; }
+.card > h3 + .row, .card > h3 + .slide, .card > h3 + .switch { border-top: 0; }
+#menu .switch { cursor: pointer; gap: 16px; }
+#menu .switch.off { opacity: 0.5; cursor: default; }
+#menu .switch small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; white-space: normal; }
+#menu .switch small:empty { display: none; }
+#menu .switch i { width: 48px; height: 28px; }
+#menu .switch i::after { width: 22px; height: 22px; }
+#menu .switch.on i::after { left: 23px; }
+.name { display: block; }
+.row > .name { margin-bottom: 9px; }
+.under { margin: 8px 0 0; color: var(--dim); font-size: 13px; line-height: 1.35; }
+.note { margin: 2px 0 12px; color: var(--dim); font-size: 14px; line-height: 1.4; }
+/* The style of the film now playing is marked: « en cours », "playing" (lang.js, data-i18n-now). */
+.choice.now > .name::after {
+  content: attr(data-now); margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  vertical-align: 2px; color: var(--accent-light); background: rgba(var(--accent-rgb), 0.16);
+}
+/* The rooms: each with its sketch from the side. */
+.cardlets { display: grid; gap: 6px; }
+.cardlets button {
+  display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 10px; border: 2px solid transparent; border-radius: 13px;
+  background: #12151b; text-align: left; cursor: pointer;
+}
+.cardlets button.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+@media (hover: hover) { .cardlets button:not(.on):hover { background: #232833; } }
+.cardlets b { display: block; font-size: 15.5px; font-weight: 600; }
+.cardlets small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.3; }
+.sketch { width: 56px; height: 40px; flex: none; }
+.sketch .walls { fill: rgba(255, 255, 255, 0.04); stroke: #596171; stroke-width: 1.5; }
+.sketch rect { fill: var(--good); }
+.sketch .who { fill: #c9d0dc; }
+/* A slider: its name, its value, the line under them. */
+.slide { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; }
+.slide output { color: var(--text); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.slide input { grid-column: 1 / 3; width: 100%; margin: 0; height: 24px; accent-color: var(--accent); cursor: pointer; }
+.slide .under { grid-column: 1 / 3; margin: 0; }
+.fine { grid-column: 1 / 3; display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; }
+.fine .mini { height: 34px; font-size: 14px; }
+.mini:disabled { opacity: 0.4; cursor: default; }
+/* Colours: all of them blended, then one round each, then the sixteen to choose from. */
+.bar { display: block; }
+.row .bar, #heat-custom .bar { height: 12px; margin-top: 12px; border-radius: 999px; }
+.feet { display: flex; justify-content: space-between; margin-top: 5px; color: var(--dim); font-size: 12.5px; }
+.slots { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.slots .gap { flex: 1; }
+.slots .mini { width: 34px; height: 34px; font-size: 19px; padding: 0 0 2px; }
+.slot { width: 36px; height: 36px; padding: 0; border: 3px solid #1e222a; border-radius: 50%; background: var(--c); cursor: pointer; }
+.slot.on { box-shadow: 0 0 0 2px #fff; }
+.grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; margin-top: 12px; padding: 10px; border-radius: 13px; background: #12151b; }
+.grid button { height: 28px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: var(--c); background-clip: padding-box; cursor: pointer; }
+.grid button.on { border-color: #fff; }
+#heat-custom { margin-top: 4px; }
+.palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.palettes button { padding: 10px 12px 8px; border: 2px solid transparent; border-radius: 13px; background: #12151b; font-size: 14.5px; text-align: left; cursor: pointer; }
+.palettes button.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); font-weight: 700; }
+.palettes button:disabled { opacity: 0.45; cursor: default; }
+.palettes i { display: block; height: 10px; margin-bottom: 7px; border-radius: 999px; }
+#menu h3 + .row > .palettes { margin-top: 2px; }
+/* Where the 3D view is, on a small picture. */
+.row.corner { display: grid; grid-template-columns: 1fr 178px; grid-template-rows: auto 1fr; gap: 0 14px; }
+.row.corner > .name { margin: 0; }
+.row.corner > .under { grid-column: 1; margin: 3px 0 0; }
+.image { grid-column: 2; grid-row: 1 / 3; position: relative; height: 100px; border-radius: 11px; border: 2px solid #3a404c; background: #12151b; }
+.image button { position: absolute; width: 38%; height: 39%; padding: 0; border: 2px dashed #4a5160; border-radius: 8px; background: none; cursor: pointer; }
+.image button.on { border: 2px solid var(--accent); background: rgba(var(--accent-rgb), 0.3); }
+@media (hover: hover) { .image button:not(.on):hover { background: #232833; } }
+.image .br { right: 7px; bottom: 7px; } .image .bl { left: 7px; bottom: 7px; } .image .tr { right: 7px; top: 7px; } .image .tl { left: 7px; top: 7px; }
+/* A button as wide as its card. */
+.wide { display: block; width: 100%; margin: 4px 0 12px; padding: 11px 14px; border: 1px solid #3a404c; border-radius: 13px; background: #2a2e37; font-size: 15.5px; cursor: pointer; }
+#heat-off .wide { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+#heat-choices > .card + .card { margin-top: 10px; }
+#menu > #leave { flex: none; width: auto; margin: 0 0 14px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+#app:not(.full) #leave { display: none; }
+
+#toast {
+  position: fixed; z-index: 6; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: max-content; max-width: min(640px, calc(100vw - 32px)); /* as wide as its words, not half the screen */ padding: 14px 24px; border-radius: 18px; background: rgba(20, 23, 29, 0.92);
+  font-size: 18px; text-align: center; line-height: 1.4; pointer-events: none;
+}
+#toast[hidden] { display: none; }
+
+/* Narrow screens, as a phone: one column, the room first. */
+@media (max-width: 860px), (orientation: portrait) and (max-width: 1100px) {
+  #app { display: flex; flex-direction: column; overflow-y: auto; gap: 14px; }
+  #top { flex: none; min-height: 54px; padding: 0 2px; gap: 6px 12px; flex-wrap: wrap; }
+  #logo { height: 36px; }
+  #words { font-size: 21px; }
+  #tools { margin-left: auto; }
+  #film { order: 3; width: 100%; margin: 0; text-align: left; display: flex; align-items: baseline; gap: 10px; }
+  #title { font-size: 17px; max-width: 55vw; }
+  #time { font-size: 14px; white-space: nowrap; }
+  #stage { flex: none; }
+  #frame { flex: none; height: min(62vh, 86vw); }
+  #views { gap: 8px; }
+  #views .pill { flex: 1; padding: 9px 6px; font-size: 16px; }
+  /* The play bar in a row of its own: the times and the track, the buttons in the middle under them. */
+  #views { flex: 1 1 100%; }
+  #play { flex-basis: 100%; flex-wrap: wrap; gap: 10px 12px; margin-top: 12px; }
+  #play .keys { order: 2; flex-basis: 100%; justify-content: center; gap: 22px; }
+  #side { flex: none; overflow: visible; padding: 18px; gap: 22px; }
+  #meters { height: 130px; }
+  /* The settings stand at the bottom, the room in sight above them: what they change is seen. */
+  #menu { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: min(56vh, 620px); border-width: 1px 0 0; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+}
+/* A phone's width: the three buttons a little smaller, on the line of the logo. */
+@media (max-width: 440px) {
+  #top { column-gap: 10px; }
+  #tools { gap: 7px; }
+  .icon { width: 42px; height: 42px; border-radius: 12px; }
+  .icon svg { width: 23px; height: 23px; }
+ #menu { padding: 12px 12px env(safe-area-inset-bottom); }
+  .menu-head { padding-bottom: 8px; }
+  #menu .menu-head h2 { font-size: 18px; }
+  .icon.close { width: 36px; height: 36px; }
+  #tabs { gap: 2px; padding-bottom: 8px; }
+  #tabs button { padding: 7px 1px 6px; font-size: 12px; gap: 4px; }
+  #pages { margin: 0 -12px; padding: 10px 12px 16px; }
+  .card { padding: 11px 13px 3px; }
+  .seg button { font-size: 14px; }
+}
+
+/* The smallest phones: the view buttons and the padlock on one line. */
+@media (max-width: 380px) {
+  #views { gap: 5px; }
+  #views .pill { font-size: 15px; padding: 9px 3px; }
+  #views .pill.lock { padding-left: 8px; padding-right: 8px; }
+}
+
+/* Full screen: the room alone, and over it what was chosen in the menu. */
+#app.full { display: block; padding: 0; }
+#app.full #frame { position: fixed; inset: 0; border-radius: 0; height: auto; }
+#app.full #tools { display: none; }
+#app.full .part { display: none; }
+#app.full .part.shown { display: flex; }
+#app.full section.part.shown { display: block; }
+/* The box at the top left holds two choices: the format's logo, and the words beside it. */
+#app.full.no-format #logo, #app.full.no-channels #words { display: none; }
+#app.full #top {
+  position: fixed; z-index: 2; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+  top: max(14px, env(safe-area-inset-top)); padding: 0; pointer-events: none; align-items: stretch;
+}
+/* The two boxes at the top: as high as each other, the film's title and time on one line, which
+   stands on the line of the logo's big word, as the words next to it (see centreWords). */
+#app.full #badge, #app.full #film { background: var(--glass); border-radius: 16px; padding: 10px 16px; }
+#app.full #film.shown { align-items: baseline; align-content: center; flex-wrap: wrap; gap: 0 10px; text-align: left; }
+#app.full #film { order: 0; width: auto; margin: 0 0 0 auto; }
+#app.full #film > * { transform: translateY(var(--shift, 0px)); }
+#app.full #time { white-space: nowrap; }
+/* Over the room the list keeps within the screen: past that, its lines scroll. Its title and buttons
+   are at the bottom of its box, which stands at the bottom: they stay put, the lines grow above them. */
+#app.full #side section[data-part="list"].shown { display: flex; flex-direction: column-reverse; min-height: 0; }
+#app.full #side section[data-part="list"] .head { flex: none; margin: 10px 0 0; }
+#app.full #side section[data-part="list"].closed .head { margin: 0; }
+#app.full #objects { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#app.full #views {
+  position: fixed; z-index: 2; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); padding: 0;
+}
+#app.full #views .pill { flex: none; background: var(--glass); }
+#app.full #views .pill.on { background: var(--accent); }
+/* Over the room the play bar floats at the bottom, in the middle, the room as large as ever: it comes when
+   the mouse moves or the room is touched, and goes after a while (app.js playWake). */
+#app.full #play {
+  position: fixed; z-index: 4; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(980px, calc(100vw - 32px)); margin: 0; padding: 8px 22px 8px 10px; border-radius: 999px;
+  background: rgba(14, 16, 20, 0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.07); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  opacity: 0; visibility: hidden; transition: opacity 0.25s linear, visibility 0s 0.25s;
+}
+#app.full #play.awake { opacity: 1; visibility: visible; transition: opacity 0.2s linear; }
+#app.full #play .pb:not(.main) { background: rgba(28, 31, 38, 0.7); }
+@media (max-width: 860px), (orientation: portrait) and (max-width: 1100px) {
+  #app.full #play { border-radius: 24px; padding: 10px 14px; }
+}
+#app.full #side {
+  position: fixed; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  top: 96px; width: 360px; background: none; padding: 0; overflow: visible; justify-content: flex-end; gap: 12px; pointer-events: none;
+}
+#app.full #side section { background: var(--glass); border-radius: 18px; padding: 16px 18px; pointer-events: auto; }
+#app.full #meters { height: 121px; } /* the bars as tall as without the names under them */
+html.no-names #app.full #meters { height: 104px; }
+/* Over the room the meters are bars, levels and, unless taken away, the channels' names, in a box
+   with narrow edges, at the bottom left: above the view buttons when they are shown. */
+/* Its corner's distances are divided by --undo: the zoom below, which also grows them. */
+#app.full #side section[data-part="meters"] {
+  position: fixed; left: calc(max(16px, env(safe-area-inset-left)) / var(--undo, 1)); bottom: calc(max(16px, env(safe-area-inset-bottom)) / var(--undo, 1));
+  width: min(340px, calc(100vw - 32px)); padding: 9px 10px 9px 4px; border-radius: 14px;
+}
+#app.full.with-views #side section[data-part="meters"] { bottom: calc((max(16px, env(safe-area-inset-bottom)) + 62px) / var(--undo, 1)); }
+#app.full section[data-part="meters"] h2, html.no-names #app.full #meters .name { display: none; }
+/* The choice between scene and heat map stands on the meters, or on what is at the bottom (app.js placeMode). */
+#app.full #side section[data-part="mode"] {
+  position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: var(--mode-foot, max(16px, env(safe-area-inset-bottom)));
+  width: 300px; padding: 0; border-radius: 14px;
+}
+#app.full section[data-part="mode"] .seg { background: none; }
+/* Its size, chosen in the menu: it grows from its corner, which stays where it was. A zoom lays it
+   out again at its new size, sharp, notches and marks on whole rows of the screen; an enlargement
+   only where a browser has no zoom. */
+@supports (zoom: 1) {
+  #app.full #side section[data-part="meters"] { zoom: var(--meters-size, 1); --undo: var(--meters-size, 1); }
+}
+@supports not (zoom: 1) {
+  #app.full #side section[data-part="meters"] { transform: scale(var(--meters-size, 1)); transform-origin: left bottom; }
+}
+/* On a narrow screen all that was chosen stands in one column at the bottom, above the view buttons. */
+@media (max-width: 700px) {
+  #app.full #side { left: max(16px, env(safe-area-inset-left)); width: auto; top: 132px; }
+  #app.full #film { margin: 0; } /* under the logo, on the left as it */
+  #app.full.with-views #side { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px); }
+  #app.full #side section[data-part="meters"], #app.full.with-views #side section[data-part="meters"] { position: static; width: auto; transform: none; zoom: 1; }
+  #app.full #side section[data-part="meters"] { order: 2; } /* under the list: neither moves when the list grows */
+  #app.full #side section[data-part="mode"] { order: 1; position: static; width: auto; flex: none; }
+  #app.full #meters { height: calc(104px * var(--meters-size, 1) + 17px); } /* the whole width already: only taller or lower */
+  html.no-names #app.full #meters { height: calc(104px * var(--meters-size, 1)); }
+}
+
+/* A phone held sideways has little height: the tablet's two columns, all smaller. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #app {
+    display: grid; grid-template-columns: minmax(0, 1fr) 262px; grid-template-rows: auto minmax(0, 1fr); gap: 0 12px; overflow: hidden;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+             max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  #top { min-height: 0; padding: 0 4px 8px; gap: 12px; flex-wrap: nowrap; }
+  #logo { height: 30px; }
+  #words { font-size: 19px; }
+  #film { order: 0; width: auto; margin: 0 0 0 auto; display: block; text-align: right; }
+  #title { font-size: 15px; max-width: 32vw; }
+  #time { font-size: 12px; }
+  #tools { margin-left: 0; gap: 8px; }
+  .icon { width: 40px; height: 40px; border-radius: 12px; }
+  .icon svg { width: 22px; height: 22px; }
+  #frame { flex: 1; height: auto; border-radius: 14px; }
+  #views { gap: 6px; padding-top: 8px; flex-wrap: nowrap; }
+  #views .pill { flex: 1; padding: 4px 6px; font-size: 14px; }
+  /* The play bar on one line under them, smaller. */
+  #views { flex: 1 1 100%; }
+  #play { flex-basis: 100%; flex-wrap: nowrap; gap: 8px; margin-top: 8px; }
+  #play .keys { order: 0; flex-basis: auto; gap: 8px; }
+  #play .pb { width: 34px; height: 34px; }
+  #play .pb svg { width: 21px; height: 21px; }
+  #play .pb.main { width: 38px; height: 38px; }
+  #play .pb.main svg { width: 16px; height: 16px; }
+  #play .t { font-size: 12px; }
+  #play-track { height: 26px; }
+  #side { overflow: auto; padding: 12px; gap: 12px; border-radius: 16px; }
+  h2 { font-size: 13px; margin-bottom: 6px; }
+  .pills .pill { padding: 4px 8px; font-size: 14px; }
+  .switch, #side .switch.live { padding: 4px 6px 4px 12px; font-size: 13px; }
+  #side .switch.live, #side .pills + .switch.live { margin-top: 6px; }
+  .switch span { white-space: nowrap; }
+  .switch i { width: 40px; height: 22px; border-radius: 11px; }
+  .switch i::after { top: 3px; left: 3px; width: 16px; height: 16px; }
+  .switch.on i::after { left: 21px; }
+  #meters { height: 86px; gap: 3px; }
+  .head { margin-bottom: 6px; gap: 6px; }
+  .mini { height: 22px; min-width: 22px; padding: 0 8px; font-size: 11px; }
+  .mini.fold { width: 22px; padding: 0; }
+  .mini.fold svg { width: 14px; height: 14px; }
+  .meter .name, .scale .name { font-size: 9px; margin-top: 4px; }
+  .scale .ticks span { font-size: 8px; }
+  #objects { font-size: 13px; gap: 4px; }
+  #objects li { gap: 8px; }
+  #objects i { width: 13px; height: 13px; }
+  .modes button { min-height: 30px; font-size: 13px; gap: 6px; }
+  .seg svg { width: 16px; height: 16px; }
+  #tally { font-size: 11px; }
+  #objects .split { font-size: 10px; }
+  #objects .split b { font-size: 10px; padding: 1px 5px; }
+  #menu { top: 8px; bottom: 8px; left: auto; right: max(8px, env(safe-area-inset-right)); width: 360px; height: auto; padding: 8px 12px 0; border-width: 1px; border-radius: 18px; }
+  .menu-head { padding: 0 0 4px 4px; }
+  #menu .menu-head h2 { font-size: 16px; margin: 0 auto 0 0; }
+  #menu-mode { padding-bottom: 6px; }
+  #tabs { padding-bottom: 6px; }
+  #tabs button { flex-direction: row; justify-content: center; gap: 5px; padding: 6px 2px; font-size: 11.5px; }
+  #tabs svg { width: 17px; height: 17px; display: none; }
+  #pages { margin: 0 -12px; padding: 8px 12px 12px; }
+  .scope { font-size: 12.5px; margin-bottom: 8px; }
+  .card { padding: 9px 12px 2px; }
+  .row, .slide, #menu .switch { padding: 9px 0; font-size: 14.5px; }
+  #menu .switch span { white-space: normal; }
+  .icon.close { width: 32px; height: 32px; border-radius: 10px; }
+  #menu > #leave { margin-bottom: 8px; padding: 7px; }
+
+  #app.full #top { top: max(8px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
+  #app.full #badge, #app.full #film { padding: 6px 12px; border-radius: 12px; }
+  #app.full #views { left: max(12px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
+  #app.full #play { bottom: max(8px, env(safe-area-inset-bottom)); width: min(760px, calc(100vw - 24px)); border-radius: 999px; padding: 6px 16px 6px 8px; }
+  #app.full #side {
+    top: 62px; bottom: max(8px, env(safe-area-inset-bottom)); right: max(12px, env(safe-area-inset-right)); width: 270px;
+    overflow-y: auto; justify-content: flex-end; gap: 8px; scrollbar-width: none;
+  }
+  #app.full #side::-webkit-scrollbar { display: none; }
+  #app.full #side section { padding: 10px 12px; border-radius: 14px; }
+  #app.full #side section[data-part="meters"] {
+    left: calc(max(12px, env(safe-area-inset-left)) / var(--undo, 1)); bottom: calc(max(8px, env(safe-area-inset-bottom)) / var(--undo, 1));
+    width: 230px; padding: 6px 8px 6px 2px; border-radius: 12px;
+  }
+  #app.full.with-views #side section[data-part="meters"] { bottom: calc((max(8px, env(safe-area-inset-bottom)) + 40px) / var(--undo, 1)); }
+  #app.full #side section[data-part="mode"] { position: fixed; left: max(12px, env(safe-area-inset-left)); width: 230px; padding: 0; border-radius: 12px; }
+  #app.full #meters { height: 75px; }
+  html.no-names #app.full #meters { height: 62px; }
+}
+
+/* ---- The speaker layout window, as Kodi's: the room on the left with the title and the layout above
+   it, the legend below; on the right the column of rows, then Annuler and Enregistrer. Over all. */
+#layout {
+  position: fixed; inset: 0; z-index: 7; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 35vw, 540px);
+  gap: clamp(14px, 1.6vw, 30px); background: #111316; outline: none;
+  padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  --name: clamp(17px, 1.25vw, 23px); --under: clamp(12px, 0.8vw, 15px); --soft: #c4cad4;
+}
+#layout[hidden] { display: none; }
+.layout-room { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.layout-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; padding: 6px 10px 0; }
+#layout h2 { margin: 0; font-size: clamp(21px, 1.9vw, 34px); font-weight: 700; color: var(--text); line-height: 1.2; }
+.layout-setup { display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: end; gap: 0 12px; margin-left: auto; text-align: right; }
+#layout-setup { font-size: var(--under); color: var(--dim); }
+#layout-number { font-size: clamp(28px, 2.6vw, 46px); line-height: 1; font-variant-numeric: tabular-nums; }
+#layout-summary { grid-column: 1 / 3; margin-top: 5px; font-size: var(--under); color: var(--soft); }
+.layout-frame { position: relative; flex: 1; min-height: 0; margin: 6px 0; }
+#layout-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#layout-legend { display: flex; flex-wrap: wrap; gap: 6px 26px; padding: 0 12px 6px; font-size: var(--under); color: var(--soft); }
+#layout-legend span { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+#layout-legend i { width: 0.95em; height: 0.95em; border-radius: 3px; flex: none; }
+.layout-column {
+  display: flex; flex-direction: column; min-height: 0; padding: 12px 10px 14px;
+  border-radius: 22px; background: rgba(27, 30, 37, 0.97);
+}
+#layout-rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+/* A row: its name and value, its second line under them; the one chosen in blue, its arrows shown. */
+.layout-row { position: relative; padding: 9px 12px 10px 16px; border-radius: 12px; cursor: pointer; }
+.layout-row + .layout-row::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 1px; background: #2c3039; }
+.layout-row.on::before, .layout-row.on + .layout-row::before { display: none; }
+.layout-row.on { background: rgba(var(--accent-rgb), 0.95); }
+.layout-line { display: flex; align-items: center; gap: 10px; font-size: var(--name); line-height: 1.25; }
+.layout-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layout-value { display: flex; align-items: center; flex: none; color: var(--soft); white-space: nowrap; }
+.layout-row.on .layout-value { color: #fff; }
+/* A pair's value starts after its colour square, as wide as the widest of them: all start at one place. */
+.layout-text { display: inline-grid; }
+.layout-text > span { grid-area: 1 / 1; }
+.layout-text .all { visibility: hidden; height: 0; }
+.layout-value .chip { width: 0.62em; height: 0.62em; border-radius: 3px; flex: none; margin-right: 0.5em; }
+.layout-step { visibility: hidden; font-weight: 700; padding: 0 2px 0 10px; }
+.layout-step.prev { padding: 0 10px 0 2px; }
+.layout-row.on .layout-step { visibility: visible; }
+/* A row of a few values: a small square for each, the one it has now filled (layoutwindow.PAGE_LOOKS). */
+.layout-pages { display: inline-flex; flex: none; gap: 0.25em; margin: 0 0.3em 0 0.2em; }
+.layout-pages[hidden] { display: none; }
+.layout-pages i { width: 0.42em; height: 0.42em; border-radius: 0.09em; background: rgba(150, 158, 172, 0.45); }
+.layout-pages i.now { background: rgba(236, 239, 244, 0.9); }
+.layout-row.on .layout-pages i { background: rgba(255, 255, 255, 0.35); }
+.layout-row.on .layout-pages i.now { background: #fff; }
+.layout-under { margin-top: 3px; font-size: var(--under); line-height: 1.3; color: var(--dim); }
+.layout-row.on .layout-under { color: var(--accent-pale); }
+/* APPARENCE, a line after it, above the rows of the look. */
+.layout-group { display: flex; align-items: center; gap: 10px; padding: 14px 16px 4px; font-size: calc(var(--under) * 0.95); font-weight: 700; color: var(--dim); letter-spacing: 0.03em; }
+.layout-group::after { content: ""; flex: 1; height: 1px; background: #343944; }
+.layout-group + .layout-row::before { display: none; }
+.layout-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 4px 0; }
+.layout-buttons button {
+  height: clamp(44px, 3.4vw, 60px); border-radius: 999px; border: 1px solid #464c5a; background: #262a33;
+  font-size: var(--name); cursor: pointer;
+}
+.layout-buttons button.on { background: rgba(var(--accent-rgb), 0.95); border-color: transparent; }
+#layout-said { margin: 10px 8px 0; font-size: var(--under); color: var(--late); text-align: center; }
+#layout-said[hidden] { display: none; }
+
+/* A phone upright, or a narrow window: the room above, then the column, which scrolls; its buttons stay. */
+@media (max-width: 860px), (orientation: portrait) and (max-width: 1100px) {
+  #layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; --name: 16px; --under: 12px; }
+  .layout-top { padding: 2px 4px 0; }
+  #layout h2 { font-size: 20px; }
+  #layout-number { font-size: 28px; }
+  .layout-frame { flex: none; height: min(34vh, 62vw); margin: 2px 0; }
+  #layout-legend { gap: 4px 16px; padding: 0 6px 2px; }
+  .layout-column { padding: 6px 4px 10px; border-radius: 18px; }
+  .layout-row { padding: 7px 8px 8px 12px; }
+  .layout-group { padding: 10px 12px 2px; }
+  .layout-buttons { padding: 10px 6px 0; gap: 10px; }
+}
+/* A phone held sideways: side by side, all smaller. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #layout {
+    grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: none; gap: 10px; --name: 14px; --under: 11px;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+             max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  #layout h2 { font-size: 16px; }
+  #layout-number { font-size: 22px; }
+  .layout-frame { flex: 1; height: auto; }
+  .layout-column { padding: 4px 4px 8px; border-radius: 14px; }
+  .layout-row { padding: 5px 6px 6px 10px; border-radius: 9px; }
+  .layout-under { margin-top: 1px; }
+  .layout-group { padding: 7px 10px 1px; }
+  .layout-buttons button { height: 34px; }
+  .layout-buttons { padding: 8px 4px 0; gap: 8px; }
+}
