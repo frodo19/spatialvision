@@ -32,7 +32,9 @@ import time
 import xbmcgui
 
 from meters import Meters, box
-from scene import MAX_OBJECTS, PANEL_H, PANEL_W, SEATS, logo_width, project, rgb, room_file
+import scene
+from screenbox import BOX as SCREEN_BOX
+from scene import MAX_OBJECTS, PANEL_H, PANEL_W, SEATS, logo_width, project, rgb, room_box, room_file
 
 FULLSCREEN_VIDEO = 12005
 HOME = 10000
@@ -65,9 +67,21 @@ LOGO = (22, 10, 128, 54)  # the widest logo's box; each is as wide as what it sh
 LOGO_LINE = 32  # how far down in it the format's name stands; the words stand on the same line
 WORDS_AT, WORDS_GAP = 22, 18  # the words alone, or that far after the logo's right edge
 WORDS_AFTER_LOGO = LOGO[0] + LOGO[2] + WORDS_GAP  # after the widest
+# « Vue de face » (scene.FRAME "front"): in a window the title, the logo and the channels or objects beside it,
+# stands in the upper part of the picture surface, the grey rectangle on the far wall (its panel pixels: about
+# 211..429 by 82..175), the two together in its middle (a logo alone, as the Atmos one, too).
+FRONT_LOGO = (219, 90, 104, 44)  # left, top, widest and height of the logo's box
+FRONT_LINE = 25  # how far down in it the format's name stands
+FRONT_GAP = 10
+FRONT_LEFT, FRONT_RIGHT = 211, 429  # the picture surface's sides
+FRONT_CHAR = 8.5  # about how wide a character of the words is, to put them in the middle with the logo
 LEFT, RIGHT, CENTER_X, CENTER_Y = 0, 1, 2, 4  # Kodi's XBFONT_*: the words' middle is known, whatever the font
 STAND = 11  # how far below it they stand, as measured on a TV, in 1080p pixels whatever the panel's size
 CHAR = 16.5  # 1080p pixels a letter of font13 takes, about, in most skins: to cut a long title in time
+WORD_CHAR = 14.8  # the same for the channels' words (digits and dots, e.g. 7.1.4): they are made smaller when the room is
+WORD_SHOWN = 13.4  # what they really take a letter, for centring the block (WORD_CHAR is to be safe in fitting)
+FRONT_SHIFT = 8  # and how far right the logo and the words are put from the picture surface's middle, in the header's units
+WORD_ROOM = 0.92  # and the part of the room's width, beside the logo, they may take in the picture surface
 
 # Full screen, in 1080p pixels: the room as big as it fits above the equalizer, in the middle.
 FULL_SCALE = 2.56
@@ -298,10 +312,14 @@ class View:
     """
 
     def __init__(self, corner="bottomright", size=100, opacity=0.9, seat=1.0, seat_kind="armchair",
-                 rounded=True, clock=False, black_room=False, meters=None, layout=None, screen=1.0, room=0.0):
+                 rounded=True, clock=False, black_room=False, meters=None, layout=None, screen=1.0, room=0.0,
+                 studio=1.0, edge=False, inside=False):
         self.corner, self.size, self.opacity, self.seat, self.seat_kind = corner, size, opacity, seat, seat_kind
         self.screen = screen  # how opaque the picture surface on the front wall is, 0 when hidden
         self.room = room  # how opaque the room itself is (« Opacité de la pièce »): at 1, no film through it
+        self.studio = studio  # how opaque the room's own lines and grids are (« Opacité du studio »)
+        self.inside = inside  # the logo and the channels on the picture surface, tilted with it (« Sur l'écran »)
+        self.edge = edge  # the room against the screen's side, not its panel's empty edge (« Contre le bord »)
         self.rounded, self.clock, self.black_room = rounded, clock, black_room
         self.meters, self.layout = meters, layout
 
@@ -368,12 +386,22 @@ class Panel:
             self.scale = skin * view.size / 100.0
         width, height = self._px(PANEL_W), self._px(PANEL_H)
         if not view.full:
-            self.left = margin if "left" in view.corner else screen_w - width - margin
+            blank = 0
+            # The room's walls, not the panel's empty edge, stand MARGIN from the screen's side. At the left only
+            # when the logo is on the picture surface: in the corner, it would be cut off there.
+            on_screen = view.inside or scene.FRAME == "front"
+            if view.edge and ("right" in view.corner or on_screen):
+                bx, by, bz = room_box()
+                xs = [project(sx * bx, sy * by, z)[0] for sx in (-1, 1) for sy in (-1, 1) for z in (0.0, bz)]
+                blank = int(max(0.0, (min(xs) if "left" in view.corner else PANEL_W - max(xs)) * self.scale))
+            self.left = margin - blank if "left" in view.corner else screen_w - width - margin + blank
             self.top = margin if "top" in view.corner else screen_h - height - margin
         self.width, self.height = width, height
         self.x, self.y = self.left + width // 2, self.top + height // 2
 
-        self.room = self._image(self.left, self.top, width, height, "studio.png")
+        studio = {} if getattr(view, "studio", 1.0) >= 1.0 else {
+            "colorDiffuse": "0x" + argb((max(0.0, view.studio),), WHITE)}
+        self.room = self._image(self.left, self.top, width, height, "studio.png", **studio)
         self.screen = None  # the picture surface, over the front wall
         if view.screen > 0.0:
             self.screen = self._image(self.left, self.top, width, height, "screen.png",
@@ -427,20 +455,44 @@ class Panel:
             right = self.left + self.width - WORDS_AT * scale
             start = self.left + self.width * 0.42  # after the logo and the number of objects
         px = lambda value: int(round(value * scale))  # noqa: E731
-        x, y, wide, high = map(px, LOGO)
+        self._front = not view.full and scene.FRAME == "front"
+        self._span, self._char, self._tilt = (FRONT_LEFT, FRONT_RIGHT), FRONT_CHAR, None
+        on_screen = SCREEN_BOX.get((scene.ROOM, scene.FRAME, scene.TALL and scene.FRAME in scene.WIDE_FRAMES))
+        if not view.full and view.inside and on_screen and not self._front:
+            # On the picture surface, as in the front view, as wide as it is there, and tilted as its top edge is.
+            self._front = True
+            left_, right_, top_, degrees = on_screen
+            k = (right_ - left_) / float(FRONT_RIGHT - FRONT_LEFT)
+            self._span, self._char = (left_, right_), FRONT_CHAR * k
+            logo_box = (left_ + (FRONT_LOGO[0] - FRONT_LEFT) * k, top_ + (FRONT_LOGO[1] - 82) * k,
+                        FRONT_LOGO[2] * k, FRONT_LOGO[3] * k)
+            line, words_at, gap = FRONT_LINE * k, logo_box[0], FRONT_GAP * k
+            title_wide = px(right_) - px(logo_box[0] + logo_box[2] + gap)
+            if degrees:  # about the middle of the two together
+                self._tilt = (degrees, int(left) + px((left_ + right_) / 2.0), int(top) + px(logo_box[1] + logo_box[3] / 2.0))
+        elif self._front:
+            logo_box, line, words_at, gap = FRONT_LOGO, FRONT_LINE, FRONT_LOGO[0], FRONT_GAP
+            title_wide = px(FRONT_RIGHT) - px(logo_box[0] + logo_box[2] + gap)
+        else:
+            logo_box, line, words_at, gap = LOGO, LOGO_LINE, WORDS_AT, WORDS_GAP
+            title_wide = int(self.width if not view.full else 640 * skin) - px(WORDS_AFTER_LOGO)
+        self._box, self._words_at, self._gap = logo_box, words_at, gap
+        x, y, wide, high = map(px, logo_box)
         self.logo = xbmcgui.ControlImage(int(left) + x, int(top) + y, wide, high, "")
-        middle = top + px(LOGO[1] + LOGO_LINE) - STAND * skin
-        self._words_top = int(round(middle - high / 2))
+        self._logo_top = int(top) + y
+        middle = top + px(logo_box[1] + line) - STAND * skin
+        label_high = max(high, px(34)) if self._front else high  # a line of font13 is taller than a small logo
+        self._words_top = int(round(middle - label_high / 2))
         self._words_left, self._px_header = int(left), px
+        self._title_wide, self._label_high, self._rot, self._hscale = title_wide, label_high, [], float(scale)
         self.title = xbmcgui.ControlLabel(
-            int(left) + px(WORDS_AT), self._words_top, int(self.width if not view.full else 640 * skin) - px(
-                WORDS_AFTER_LOGO), high, "", alignment=CENTER_Y,
+            int(left) + px(words_at), self._words_top, title_wide, label_high, "", alignment=CENTER_Y,
         )
         self.titled = ("", "")  # the logo and the words
         self.clock = None
         if view.clock:
             self._clock_width = int(right - start)
-            self.clock = xbmcgui.ControlLabel(int(start), self._words_top, self._clock_width, high, "",
+            self.clock = xbmcgui.ControlLabel(int(start), self._words_top, self._clock_width, label_high, "",
                                               alignment=RIGHT | CENTER_Y)
 
     def set_film(self, title, total):
@@ -597,17 +649,67 @@ class Panel:
         if (logo, words) == self.titled:
             return
         calls = []
-        if logo != self.titled[0]:
-            path = logo and self._file("logo_%s.png" % logo)
-            if logo:  # as wide as it is, the words right after it
-                wide = logo_width(path, LOGO[3])
-                calls += [(self.logo.setWidth, max(1, self._px_header(wide))),
-                          (self._put_words, LOGO[0] + wide + WORDS_GAP)]
+        # The words are drawn in a font of the skin's, the same at every size of the room: when the room is small they
+        # are made smaller (zoomed about where they begin) to be seen whole, and the block they make with the logo
+        # is as wide as they are then.
+        letters = len(words) * WORD_CHAR * self.skin
+        path = logo and self._file("logo_%s.png" % logo)
+        wide = logo_width(path, self._box[3]) if logo else 0
+        if self._front and logo:
+            room = self._px_header(self._span[1] - self._span[0] - wide - self._gap) * WORD_ROOM
+        else:
+            room = self._title_wide
+        # as the logo is: smaller with a smaller room (the size's percent), and not beyond what the room has
+        fit = max(0.4, min(1.0, self._hscale, room / letters)) if letters else 1.0
+        words_wide = len(words) * WORD_SHOWN * self.skin * fit / self._hscale  # in the header's own units
+        at = self._words_at
+        if logo:  # as wide as it is, the words right after it
+            at = self._box[0]
+            if self._front:  # the logo and the words after it, together in the picture surface's middle
+                block = wide + (self._gap + words_wide if words else 0)
+                at = (self._span[0] + self._span[1] - block) / 2 + FRONT_SHIFT
+            at_words = at + wide + self._gap
+        else:
+            at_words = self._words_at
+        if logo != self.titled[0] or self._front and words != self.titled[1]:
+            if logo:
+                calls.append((self.logo.setWidth, max(1, self._px_header(wide))))
+                calls += [(self._put_logo, at)] * self._front
+                calls.append((self._put_words, at_words))
             else:
-                calls.append((self._put_words, WORDS_AT))
+                calls.append((self._put_words, self._words_at))
             calls.append((self._show_logo, path))
+        elif words != self.titled[1] and logo and self._front:
+            calls.append((self._put_words, at_words))
         self.titled = (logo, words)
+        if self._tilt:  # once: both turn about the same point
+            calls.append((self._tilt_both, self._tilt))
+            self._tilt = None
+        left = self._words_left + self._px_header(at_words)
+        calls.append((self._fit_title, (fit, left, int(self._words_top + self._label_high / 2 + STAND * self.skin), int(letters * 1.2) + 8)))  # about the logo's line
         self._later(calls + [(self.title.setLabel, words)])
+
+    def _fit_title(self, fit):
+        fit, x, y, wide = fit
+        self.title.setWidth(max(self._title_wide, wide))  # not cut short before it is made smaller
+        zoom = []
+        if fit < 0.995:
+            zoom = [("conditional", "effect=zoom start=%d end=%d center=%d,%d time=0 condition=true"
+                     % (round(fit * 100), round(fit * 100), x, y))]
+        self.title.setAnimations(self._rot + zoom)
+
+    def _tilt_both(self, turn):
+        degrees, x, y = turn
+        # On the TV the other way turns the edge's way: the picture's top edge goes down toward the right, so its angle is
+        # negative here.
+        animation = [("conditional", "effect=rotate start=%g end=%g center=%d,%d time=0 condition=true"
+                      % (-degrees, -degrees, x, y))]
+        self._rot = animation
+        self.logo.setAnimations(animation)
+        self.title.setAnimations(animation)
+
+    def _put_logo(self, x):
+        self.logo.setPosition(self._words_left + self._px_header(x), self._logo_top)
 
     def _show_logo(self, path):
         # Not from Kodi's texture cache: it would keep the logo of an older version, of the same name.
