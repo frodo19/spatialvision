@@ -169,6 +169,11 @@ class Settings:
         self.cubes = pick(CUBES, "cubes")
         self.opacity = addon.getSettingInt("opacity") / 100.0
         self.room_opacity = min(100, max(0, addon.getSettingInt("room_opacity"))) / 100.0  # the room's own
+        self.studio_opacity = min(100, max(0, addon.getSettingInt("studio_opacity"))) / 100.0  # its lines' (« Opacité du studio »)
+        self.logo_opacity = min(100, max(0, addon.getSettingInt("logo_opacity"))) / 100.0  # of the format's logo
+        self.channels_opacity = min(100, max(0, addon.getSettingInt("channels_opacity"))) / 100.0  # of "7.1.4" beside it
+        self.logo_inside = addon.getSettingBool("logo_inside")  # the logo and channels on the picture surface
+        self.edge = addon.getSettingBool("room_edge")  # the room against the screen's side (« Contre le bord »)
         self.seat =max(1, addon.getSettingInt("seat_opacity")) / 100.0  # hidden by the seat "none" only
         # The picture surface on the front wall: how opaque, 0 when hidden.
         self.screen = max(1, addon.getSettingInt("screen_opacity")) / 100.0 if addon.getSettingBool("screen") else 0.0
@@ -207,7 +212,7 @@ class Settings:
 # Those that only change how the room looks: the film's sound, already followed, goes on; the room on the
 # TV alone is made again.
 LOOKS = frozenset((
-    "corner", "seat_kind", "room", "frame", "rounded", "size", "cubes", "opacity", "room_opacity", "seat", "screen",
+    "corner", "seat_kind", "room", "frame", "rounded", "size", "cubes", "opacity", "room_opacity", "studio_opacity", "logo_opacity", "channels_opacity", "edge", "logo_inside", "seat", "screen",
     "lines", "wave", "stands",
     "object_lines",
     "balls", "loudness", "only_objects", "logo", "channels", "count", "heat", "flat_heat", "object_heat", "heat_colours",
@@ -959,7 +964,8 @@ class Viewer:
         """How the settings want the room on the TV."""
         st = self.settings
         return View(st.corner, st.size, st.opacity, st.seat, st.seat_kind, rounded=st.rounded, layout=st.layout,
-                    screen=st.screen, room=st.room_opacity)
+                    screen=st.screen, room=st.room_opacity, studio=st.studio_opacity, edge=st.edge,
+                    inside=st.logo_inside, logo_opacity=st.logo_opacity, channels_opacity=st.channels_opacity)
 
     def _heat_colours(self):
         """The heat map's palette, as heat.palette() takes it: a name, or ["custom", its colours]."""

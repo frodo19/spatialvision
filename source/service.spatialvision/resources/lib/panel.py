@@ -313,11 +313,12 @@ class View:
 
     def __init__(self, corner="bottomright", size=100, opacity=0.9, seat=1.0, seat_kind="armchair",
                  rounded=True, clock=False, black_room=False, meters=None, layout=None, screen=1.0, room=0.0,
-                 studio=1.0, edge=False, inside=False):
+                 studio=1.0, edge=False, inside=False, logo_opacity=1.0, channels_opacity=1.0):
         self.corner, self.size, self.opacity, self.seat, self.seat_kind = corner, size, opacity, seat, seat_kind
         self.screen = screen  # how opaque the picture surface on the front wall is, 0 when hidden
         self.room = room  # how opaque the room itself is (« Opacité de la pièce »): at 1, no film through it
         self.studio = studio  # how opaque the room's own lines and grids are (« Opacité du studio »)
+        self.logo_opacity, self.channels_opacity = logo_opacity, channels_opacity  # of the format's logo, and of its channels
         self.inside = inside  # the logo and the channels on the picture surface, tilted with it (« Sur l'écran »)
         self.edge = edge  # the room against the screen's side, not its panel's empty edge (« Contre le bord »)
         self.rounded, self.clock, self.black_room = rounded, clock, black_room
@@ -485,6 +486,12 @@ class Panel:
         self._words_top = int(round(middle - label_high / 2))
         self._words_left, self._px_header = int(left), px
         self._title_wide, self._label_high, self._rot, self._hscale = title_wide, label_high, [], float(scale)
+        # how opaque the logo and the channels beside it are: a fade that stays, with whatever turns them
+        fade = lambda value: [] if value >= 0.995 else [(  # noqa: E731
+            "conditional", "effect=fade start=%d end=%d time=0 condition=true" % (
+                round(max(0.0, value) * 100), round(max(0.0, value) * 100)))]
+        self._fade_logo = fade(getattr(view, "logo_opacity", 1.0))
+        self._fade_words = fade(getattr(view, "channels_opacity", 1.0))
         self.title = xbmcgui.ControlLabel(
             int(left) + px(words_at), self._words_top, title_wide, label_high, "", alignment=CENTER_Y,
         )
@@ -696,7 +703,9 @@ class Panel:
         if fit < 0.995:
             zoom = [("conditional", "effect=zoom start=%d end=%d center=%d,%d time=0 condition=true"
                      % (round(fit * 100), round(fit * 100), x, y))]
-        self.title.setAnimations(self._rot + zoom)
+        self.title.setAnimations(self._rot + zoom + self._fade_words)
+        if self._fade_logo or self._rot:  # the logo's too, now that it is in the window
+            self.logo.setAnimations(self._rot + self._fade_logo)
 
     def _tilt_both(self, turn):
         degrees, x, y = turn
@@ -705,8 +714,8 @@ class Panel:
         animation = [("conditional", "effect=rotate start=%g end=%g center=%d,%d time=0 condition=true"
                       % (-degrees, -degrees, x, y))]
         self._rot = animation
-        self.logo.setAnimations(animation)
-        self.title.setAnimations(animation)
+        self.logo.setAnimations(animation + self._fade_logo)
+        self.title.setAnimations(animation + self._fade_words)
 
     def _put_logo(self, x):
         self.logo.setPosition(self._words_left + self._px_header(x), self._logo_top)

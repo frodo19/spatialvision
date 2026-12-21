@@ -30,8 +30,8 @@ from words import percent, sayer
 from layoutwindow import (
     ACTION_DOWN, ACTION_LEFT, ACTION_RIGHT, ACTION_SELECT, ACTION_UP, BACK, BACK_ACTIONS, BUTTON_EDGE,
     BUTTON_FILL, BUTTONS, CEILING, CENTRE, CHIP_MIDDLE, DIM, EDGE, GREY, HOME, KEEP, LEFT, PANEL,
-    PANEL_FILL, RIGHT, ROOM_AREA, ROW_H, ROW_LINE, ROW_MIDDLE, SEAT_UNDER, SEAT_WORD, SKIN, SOFT, TEXT, TEXT_X,
-    TOP_PAD, UNDER_MIDDLE, WHITE,
+    PANEL_FILL, RIGHT, ROOM_AREA, ROW_GAP, ROW_LIFT, ROW_LINE, ROW_MIDDLE, SEAT_UNDER, SEAT_WORD, SKIN, SOFT, TEXT, TEXT_X,
+    TOP_PAD, UNDER_MIDDLE, WHITE, LAYOUT_ROW_H,
     _argb, _baseline, _corner_y, _Plan, _px, page_ends, page_tokens, room_box, wide,
 )
 from scene import (
@@ -297,6 +297,10 @@ SIZES = tuple(range(60, 201, 10))  # the setting size, in %
 OPACITIES = tuple(range(0, 101, 5))  # the setting opacity, in %
 
 
+# The words of each frame of the room (scene.FRAMES): its name and what is under it.
+FRAME_WORDS = {"tight": (32414, 32419), "wide": (32415, 32420), "raised": (32416, 32421), "front": (32454, 32455)}
+
+
 def _slide(steps, current, way):
     """A slider's step next to the one nearest `current`: it stops at both ends."""
     at = min(range(len(steps)), key=lambda k: abs(steps[k] - current)) + way
@@ -311,11 +315,17 @@ class WindowChoice:
     alone, which has that setting."""
 
     def __init__(self, corner="bottomright", size=100, opacity=90, rounded=True, logo=True, scene=None,
-                 room_opacity=0, channels=True):
+                 room_opacity=0, channels=True, studio_opacity=100, edge=False, inside=False, logo_opacity=100,
+                 channels_opacity=100):
         self.corner = corner if corner in CORNERS else CORNERS[0]
         self.size = _slide(SIZES, size, 0)
         self.opacity = _slide(OPACITIES, opacity, 0)
         self.room_opacity = _slide(OPACITIES, room_opacity, 0)
+        self.studio_opacity = _slide(OPACITIES, studio_opacity, 0)  # the room's own lines (« Studio opacity »)
+        self.logo_opacity = _slide(OPACITIES, logo_opacity, 0)  # the format's logo (« Logo opacity »)
+        self.channels_opacity = _slide(OPACITIES, channels_opacity, 0)  # the channels beside it (« Channels opacity »)
+        self.inside = bool(inside)  # the logo and the channels on the picture surface (« Sur l'écran »)
+        self.edge = bool(edge)  # the room against the screen's side (« Against the screen's edge »)
         self.rounded, self.logo, self.channels = bool(rounded), bool(logo), bool(channels)
         self.scene = scene or SceneChoice()
         self.demo = False  # nothing moves here
@@ -325,28 +335,36 @@ class WindowChoice:
         corner = addon.getSettingInt("corner")
         return cls(CORNERS[corner] if 0 <= corner < len(CORNERS) else CORNERS[0], addon.getSettingInt("size"),
                    addon.getSettingInt("opacity"), addon.getSettingBool("rounded"), addon.getSettingBool("logo"),
-                   SceneChoice.read(addon), addon.getSettingInt("room_opacity"), addon.getSettingBool("channels"))
+                   SceneChoice.read(addon), addon.getSettingInt("room_opacity"), addon.getSettingBool("channels"),
+                   addon.getSettingInt("studio_opacity"), addon.getSettingBool("room_edge"),
+                   addon.getSettingBool("logo_inside"), addon.getSettingInt("logo_opacity"),
+                   addon.getSettingInt("channels_opacity"))
 
     def settings(self):
         return {"corner": ("Int", CORNERS.index(self.corner)), "size": ("Int", self.size),
                 "opacity": ("Int", self.opacity), "room_opacity": ("Int", self.room_opacity),
-                "rounded": ("Bool", self.rounded), "logo": ("Bool", self.logo), "channels": ("Bool", self.channels)}
+                "studio_opacity": ("Int", self.studio_opacity), "room_edge": ("Bool", self.edge),
+                "rounded": ("Bool", self.rounded), "logo": ("Bool", self.logo), "channels": ("Bool", self.channels),
+                "logo_inside": ("Bool", self.inside), "logo_opacity": ("Int", self.logo_opacity),
+                "channels_opacity": ("Int", self.channels_opacity)}
 
     def rows(self):
-        return ["corner", "size", "opacity", "room_opacity", "rounded", "logo", "channels"]
+        return ["corner", "size", "opacity", "room_opacity", "studio_opacity", "edge", "rounded", "logo", "logo_opacity", "inside", "channels",
+                "channels_opacity"]
 
     def step(self, row, way):
         if row == "corner":
             self.corner = _next(CORNERS, self.corner, way)
         elif row == "size":
             self.size = _slide(SIZES, self.size, way)
-        elif row in ("opacity", "room_opacity"):
+        elif row in ("opacity", "room_opacity", "studio_opacity", "logo_opacity", "channels_opacity"):
             setattr(self, row, _slide(OPACITIES, getattr(self, row), way))
-        elif row in ("rounded", "logo", "channels"):
+        elif row in ("rounded", "logo", "channels", "edge", "inside"):
             setattr(self, row, not getattr(self, row))
 
     def options(self, row):
         return {"corner": (CORNERS, self.corner), "rounded": ((True, False), self.rounded),
+                "edge": ((False, True), self.edge), "inside": ((False, True), self.inside),
                 "logo": ((False, True), self.logo), "channels": ((False, True), self.channels)}.get(row)
 
     @property
@@ -359,6 +377,10 @@ class WindowChoice:
         x, y, wide_ = SCREEN
         f, s = wide_ / 1920.0, self.size / 100.0
         left = VIEW_MARGIN if "left" in self.corner else 1920 - PANEL_W * s - VIEW_MARGIN
+        if self.edge and ("right" in self.corner or self.inside or scene.FRAME == "front"):  # as panel.py: the room's walls, not the panel's empty edge, are VIEW_MARGIN from the side
+            bx, by, bz = scene.room_box()
+            xs = [project(sx * bx, sy * by, z)[0] for sx in (-1, 1) for sy in (-1, 1) for z in (0.0, bz)]
+            left += max(0.0, (PANEL_W - max(xs)) * s) if "right" in self.corner else -max(0.0, min(xs) * s)
         top = VIEW_MARGIN if "top" in self.corner else 1080 - PANEL_H * s - VIEW_MARGIN
         return x + left * f, y + top * f, s * f
 
@@ -402,8 +424,8 @@ class _SceneWords:
             k = ROOMS.index(c.room)
             return say(32021), say(32401 + k), say(32404 + k), None
         if row == "frame":
-            k = FRAMES.index(c.frame)
-            return say(32413), say(32414 + k), say(32419 + k), None
+            word, under = FRAME_WORDS[c.frame]
+            return say(32413), say(word), say(under), None
         if row == "stands":
             word, under = self.STAND[c.stands]
             return say(32441), say(word), say(under), None
@@ -496,6 +518,16 @@ class _WindowWords:
             return say(32023), percent(say, c.opacity), say(32390), None
         if row == "room_opacity":
             return say(32410), percent(say, c.room_opacity), say(32412), None
+        if row == "studio_opacity":
+            return say(32456), percent(say, c.studio_opacity), say(32457), None
+        if row == "logo_opacity":
+            return say(32467), percent(say, c.logo_opacity), say(32468), None
+        if row == "channels_opacity":
+            return say(32469), percent(say, c.channels_opacity), say(32470), None
+        if row == "edge":
+            return say(32458), say(32462 if c.edge else 32461), say(32459), None
+        if row == "inside":
+            return say(32463), say(32466 if c.inside else 32465), say(32464), None
         if row == "rounded":
             return say(32383), say(32384 if c.rounded else 32385), say(32391 if c.rounded else 32392), None
         if row == "channels":
@@ -590,7 +622,8 @@ def _light(light):
 
 PROPERTY = "spatialvision.colours"
 CONDITION = "String.Contains(Window(Home).Property(%s),_%%s_)" % PROPERTY
-SLOTS = 9  # rows at the most
+SLOTS = 12  # rows at the most (LAYOUT_ROW_H apart, as in the layout window; ROW_STEP, closer, for the window's twelve)
+ROW_STEP = 73
 BAR = (330, 880, 1000, 14)  # the colours' bar under the room: from, to, its middle, how high
 # The objects of the scene's room: where, and those that move (they have a line with "moving").
 OBJECTS = ((-0.62, 0.55, 0.0), (0.5, 0.62, 0.3), (-0.2, 0.2, 0.55), (0.6, -0.1, 0.8), (-0.58, -0.45, 1.0),
@@ -662,22 +695,24 @@ class _ColourPlan(_Plan):
         self.rounded(PANEL, 22, PANEL_FILL, 0.97)
         places = _places(choice) if choice is not None else {}
         ends = page_ends({row: self.said(choice, row) for row in set().union(*places.values())}) if places else {}
+        step = ROW_STEP if isinstance(choice, WindowChoice) else LAYOUT_ROW_H
+        closer = (LAYOUT_ROW_H - step) * 0.35  # the second line nearer the first, in rows that are closer
         for k in range(SLOTS):
-            y = py + TOP_PAD + k * ROW_H
-            middle = y + ROW_MIDDLE
-            self.rounded((px + 14, y, pw - 28, ROW_H - 8), 14, layoutwindow.ACCENT, 0.95, "hl%d" % k)
+            y = py + TOP_PAD + k * step
+            middle = y + ROW_MIDDLE - ROW_LIFT
+            self.rounded((px + 14, y, pw - 28, step - ROW_GAP), 14, layoutwindow.ACCENT, 0.95, "hl%d" % k)
             if k:
                 self.thin(px + 30, px + pw - 30, y - 3, ROW_LINE, "sp%d" % k)
             self.label(TEXT_X, middle, 420, "row", TEXT, LEFT, lambda c, k=k: self.part(c, k, 0), "slot%d" % k)
             for colour, token in ((DIM, "off%d" % k), (layoutwindow.ON_DIM, "on%d" % k)):
-                self.label(TEXT_X, y + UNDER_MIDDLE, px + pw - 14 - TEXT_X, "under", colour, LEFT,
+                self.label(TEXT_X, y + UNDER_MIDDLE - ROW_LIFT - closer, px + pw - 14 - TEXT_X, "under", colour, LEFT,
                            lambda c, k=k: self.part(c, k, 2), token)
             # A value right-aligned; a colour's, after its square.
             self.label(KEEP, middle, 360, "row", SOFT, RIGHT, lambda c, k=k: self.part(c, k, 1), "roff%d" % k)
             self.label(KEEP, middle, 360, "row", WHITE, RIGHT, lambda c, k=k: "[B]‹[/B]  " + self.part(c, k, 1),
                        "ron%d" % k)
             x = self.colour_x
-            self.tinted("lw_chip.png", (x - 34, y + CHIP_MIDDLE - 11, 22, 22),
+            self.tinted("lw_chip.png", (x - 34, y + CHIP_MIDDLE - ROW_LIFT - 11, 22, 22),
                         lambda c, k=k: _argb(self.part(c, k, 3) or WHITE), "chip%d" % k)
             for colour, token in ((SOFT, "loff%d" % k), (WHITE, "lon%d" % k)):
                 self.label(x, middle, EDGE - 14 - x, "row", colour, LEFT, lambda c, k=k: self.part(c, k, 1), token)
@@ -687,7 +722,7 @@ class _ColourPlan(_Plan):
             for row in sorted(places.get(k, ())):
                 if row in ends:
                     self.paged[k, row] = len(self.said(choice, row)[1])
-                    self.pages(ends[row], y, self.paged[k, row], _page_token(k, row))
+                    self.pages(ends[row], y - ROW_LIFT, self.paged[k, row], _page_token(k, row))
         y, high, width, gap = BUTTONS
         room = 2 * width + gap - (len(buttons) - 1) * gap  # as wide as the two together
         others = (room - DEMO_WIDE) / (len(buttons) - 1) if "demo" in buttons else room / len(buttons)
@@ -986,9 +1021,28 @@ def window_room(choice, layout, look, lines, say, wave=True, logo_wide=HEAD_LOGO
             if not each.file.startswith(VIEW_PIECES) or each.token is not None and each.token not in seen:
                 continue
             bx, by, bw, bh = each.box
-            placed(each.file, ((bx - r_left) / r_k, (by - r_top) / r_k, bw / r_k, bh / r_k),
-                   lambda c, tint=each.tint: tint(c.scene), stem=each.file in VIEW_STEMS)
-        placed("logo_dolby_atmos.png", HEAD_LOGO[:2] + (logo_wide, HEAD_LOGO[3]), lambda c: "0xFFFFFFFF", "logo")
+            if each.file == "studio.png":  # the room's own lines, as opaque as « Studio opacity » has them
+                tinted = lambda c, tint=each.tint: _argb(WHITE, c.studio_opacity / 100.0)  # noqa: E731
+            else:
+                tinted = lambda c, tint=each.tint: tint(c.scene)  # noqa: E731
+            placed(each.file, ((bx - r_left) / r_k, (by - r_top) / r_k, bw / r_k, bh / r_k), tinted,
+                   stem=each.file in VIEW_STEMS)
+        from panel import FRONT_LEFT, FRONT_LOGO, FRONT_RIGHT
+        from screenbox import BOX as SCREEN_BOX
+        if scene.FRAME != "front":  # in the corner (« Dans le coin »)
+            placed("logo_dolby_atmos.png", HEAD_LOGO[:2] + (logo_wide, HEAD_LOGO[3]), lambda c: _argb(WHITE, getattr(c, "logo_opacity", 100) / 100.0), "logo")
+        # On the picture surface (« Sur l'écran »; « Vue de face » has it always): the logo alone in its middle, as wide
+        # as panel.py has it there, and tilted as its top edge is.
+        screen_at = SCREEN_BOX.get((scene.ROOM, scene.FRAME, scene.TALL and scene.FRAME in scene.WIDE_FRAMES))
+        if scene.FRAME == "front":
+            screen_at = (FRONT_LEFT, FRONT_RIGHT, 82, 0)
+        if screen_at:
+            left_, right_, top_, degrees = screen_at
+            k = (right_ - left_) / float(FRONT_RIGHT - FRONT_LEFT)
+            narrow = logo_wide * FRONT_LOGO[3] * k / float(HEAD_LOGO[3])
+            placed("logo_dolby_atmos.png", ((left_ + right_ - narrow) / 2, top_ + (FRONT_LOGO[1] - 82) * k, narrow,
+                                            FRONT_LOGO[3] * k), lambda c: _argb(WHITE, getattr(c, "logo_opacity", 100) / 100.0), "logoin")
+            plan.specs[-1].turn = degrees
         plan.label(x + wide_ / 2, _baseline(1008.7, "small"), wide_, "small", SOFT, CENTRE, say(32395))
     return room
 
@@ -1077,7 +1131,7 @@ def tokens(choice, focus, paged=None):
     elif isinstance(choice, WindowChoice):
         found |= {"film", "rnd" if choice.rounded else "sq"}
         if choice.logo:
-            found.add("logo")
+            found.add("logoin" if choice.inside or scene.FRAME == "front" else "logo")
     else:
         found |= {"pv_%s" % choice.look(), "bar"}
     found.add("dmon" if choice.demo else "dmoff")
@@ -1215,6 +1269,8 @@ def window(addon, kind, media=None, profile=None):
                     spec.control.setVisibleCondition(CONDITION % spec.token)
             for spec in self.swaying:
                 spec.control.setAnimations(sway_moves(spec.sway, 0.0, CONDITION % "dmon"))
+            for spec in self.specs:
+                self.tilt(spec)
             self.live = None
             pictures = {spec.live: spec.control for spec in self.specs if getattr(spec, "live", None)}
             if pictures:
@@ -1290,6 +1346,16 @@ def window(addon, kind, media=None, profile=None):
                     spec.control.setImage(os.path.join(folder, file), False)
                     spec.file = file
 
+        @staticmethod
+        def tilt(spec):
+            """The logo on the picture surface, tilted with its top edge (on the TV a negative angle goes down toward the right), about its own
+            middle as it is now: Kodi keeps the middle "auto" had when it was given, so it is given again whenever
+            the logo moves."""
+            if getattr(spec, "turn", 0):
+                x, y, wide_, high = spec.box
+                spec.control.setAnimations([("conditional", "effect=rotate start=%g end=%g center=%d,%d time=0 "
+                                             "condition=true" % (-spec.turn, -spec.turn, x + wide_ // 2, y + high // 2))])
+
         def place(self):
             """The 3D view of "Apparence de la fenêtre" where it now goes, as big as it now is: what moved."""
             left, top, k = self.choice.placement()
@@ -1302,6 +1368,7 @@ def window(addon, kind, media=None, profile=None):
                         spec.control.setWidth(box[2])
                         spec.control.setHeight(box[3])
                         spec.box = box
+                        self.tilt(spec)
                 elif getattr(spec, "words", None) is not None:
                     x0 = _px(left + spec.words * k)
                     y0 = int(round(words_middle(top, k) / SKIN - spec.box[3] / 2.0))

@@ -1141,8 +1141,8 @@ msgid "In the room"
 msgstr "Dans la pièce"
 
 msgctxt "#32418"
-msgid "In the walls: the walls and ceiling run through the middle of the speakers, and the scene is slightly larger. Against the walls: the speakers sit against the walls, right up to the ceiling. In the room: all the speakers are inside the room, with space above them."
-msgstr "Dans les murs : les murs et le plafond passent au milieu des enceintes, et la scène est un peu plus grande. Contre les murs : les enceintes sont collées aux murs, au ras du plafond. Dans la pièce : toutes les enceintes sont dans la pièce, avec de l'espace au-dessus."
+msgid "In the walls: the walls and ceiling run through the middle of the speakers, and the scene is slightly larger. Against the walls: the speakers sit against the walls, right up to the ceiling. In the room: all the speakers are inside the room, with space above them. Front view: as Against the walls, seen straight from the front."
+msgstr "Dans les murs : les murs et le plafond passent au milieu des enceintes, et la scène est un peu plus grande. Contre les murs : les enceintes sont collées aux murs, au ras du plafond. Dans la pièce : toutes les enceintes sont dans la pièce, avec de l'espace au-dessus. Vue de face : comme Contre les murs, vue de face."
 
 msgctxt "#32419"
 msgid "Walls and ceiling run through the speakers"
@@ -1286,3 +1286,71 @@ msgstr "À 110°, légèrement derrière vous"
 msgctxt "#32453"
 msgid "This version of Kodi does not include the audio engine Spatial Vision needs. The 3D view cannot be shown."
 msgstr "Cette version de Kodi ne contient pas le moteur audio nécessaire à Spatial Vision. La vue 3D ne peut pas s'afficher."
+
+msgctxt "#32454"
+msgid "Front view"
+msgstr "Vue de face"
+
+msgctxt "#32455"
+msgid "Straight from the front, with the logo and channels in the picture surface"
+msgstr "De face, avec le logo et les canaux dans la surface d'image"
+
+msgctxt "#32456"
+msgid "Studio opacity"
+msgstr "Opacité du studio"
+
+msgctxt "#32457"
+msgid "How opaque the room's own lines, walls and grid are, apart from its fill and the speakers"
+msgstr "Opacité des lignes, des murs et de la grille de la pièce, hors remplissage et enceintes"
+
+msgctxt "#32458"
+msgid "Against the screen's edge"
+msgstr "Contre le bord de l'écran"
+
+msgctxt "#32459"
+msgid "The room stands against the screen's side, without the empty margin of the 3D view's window"
+msgstr "La pièce se place contre le côté de l'écran, sans la marge vide de la fenêtre 3D"
+
+msgctxt "#32460"
+msgid "Magyar"
+msgstr "Magyar"
+
+msgctxt "#32461"
+msgid "Original"
+msgstr "Normal"
+
+msgctxt "#32462"
+msgid "Aligned"
+msgstr "Aligné"
+
+msgctxt "#32463"
+msgid "Logo place"
+msgstr "Place du logo"
+
+msgctxt "#32464"
+msgid "Where the format's logo and the channels stand. On the screen: on the room's picture surface, tilted with its top edge (the front view always has them there)."
+msgstr "Où se tiennent le logo du format et les canaux. Sur l'écran : sur la surface d'image de la pièce, inclinés comme son bord supérieur (la vue de face les y a toujours)."
+
+msgctxt "#32465"
+msgid "In the corner"
+msgstr "Dans le coin"
+
+msgctxt "#32466"
+msgid "On the screen"
+msgstr "Sur l'écran"
+
+msgctxt "#32467"
+msgid "Logo opacity"
+msgstr "Opacité du logo"
+
+msgctxt "#32468"
+msgid "How opaque the format's logo is."
+msgstr "Opacité du logo du format."
+
+msgctxt "#32469"
+msgid "Channels opacity"
+msgstr "Opacité des canaux"
+
+msgctxt "#32470"
+msgid "How opaque the channels beside the logo are, such as 7.1.4."
+msgstr "Opacité des canaux à côté du logo, comme 7.1.4."
