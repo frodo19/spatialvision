@@ -1,0 +1,109 @@
+/* The playback info (infos.js), over style.css. Whole, it is the panel over the video (infosheet.py): five large facts, and under
+   each a column of the others, between the same lines. A module may also be one of those pieces, in a frame. --u: the size of its
+   words, which infos.js tells from the room there is; --n-tall: a hundredth of the height the whole panel goes by. */
+.nfo, .nfo-lib { --ground: #0a0c10; --card: #0e1014; --edge: #343944; --rule: #23272f; --ink: #eceff4; --soft: #a9b0bd; --faint: #6b7382; --empty: #262b34; --blue: #4aa8e0; --good: #7ee0a4; color: var(--ink); }
+html.black-room .nfo { --ground: #000; --card: #000; } /* the page's « Fond noir » */
+.nfo { position: relative; width: 100%; height: 100%; overflow: hidden auto; font-size: var(--u); font-variant-numeric: tabular-nums; scrollbar-width: thin; scrollbar-color: #3a404c transparent; }
+.nfo h2, .nfo p, .nfo-lib h3 { margin: 0; }
+.nfo .n-dot { flex: none; display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%; background: #565e6d; }
+.nfo .n-dot.on, .nfo .n-dot.smooth, .nfo .n-dot.going { background: var(--good); } .nfo .n-dot.dropping { background: #e0b46a; }
+.n-tag { display: inline-block; font-weight: 600; font-size: 0.76em; line-height: 1.45; padding: 0 0.45em; border: 1px solid #4a5160; border-radius: 4px; color: #c9cfda; margin-left: 0.6em; vertical-align: 0.09em; }
+.n-tag.off { border-color: var(--edge); color: var(--faint); } .n-tag.on { border-color: #4b8061; color: var(--good); }
+.nfo .n-meter { display: block; height: 6px; border-radius: 3px; background: var(--empty); overflow: hidden; } .nfo .n-meter u { display: block; height: 100%; border-radius: 3px; background: var(--ink); transition: width 0.4s; }
+
+/* The large ones. The line beside each is the same as beside the column under it. */
+.nfo .n-cell { position: relative; min-width: 0; padding: clamp(1.15em, calc(3 * var(--n-tall)), 3em) 1.35em; border-bottom: 1px solid var(--edge); display: flex; gap: 0.7em; }
+.nfo .n-cell + .n-cell::before, .nfo .n-column + .n-column::before { content: ""; position: absolute; left: 0; top: 1.05em; bottom: 1.05em; width: 1px; background: var(--rule); }
+.nfo .n-cell > div:first-child { flex: 1 0 auto; max-width: 100%; }
+.nfo .n-cell small { display: block; color: var(--soft); font-size: 0.9em; line-height: 1.35; }
+.nfo .n-cell p { display: flex; align-items: center; margin: 0.1em 0; font-size: calc(1.62em * var(--n-part, 1)); line-height: 1.35; font-weight: 600; white-space: nowrap; }
+.nfo .n-cell p i { margin-left: 0.35em; color: var(--soft); font-size: 0.64em; font-style: normal; font-weight: 400; } .nfo .n-cell.rate p { align-items: baseline; } .nfo .n-cell p .n-dot { width: 0.42em; height: 0.42em; margin-right: 0.4em; } .nfo .n-cell p .n-tag { font-size: 0.48em; margin-left: 1em; }
+.nfo .n-cell p.n-turns { font-size: calc(1.42em * var(--n-part, 1)); line-height: 1.54; } .nfo .n-cell p.n-turns span { color: var(--soft); } .nfo .n-cell p svg { flex: none; width: 0.85em; height: 0.85em; margin: 0 0.42em; fill: none; stroke: var(--soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nfo .n-cell > div > span { display: block; color: var(--soft); font-size: calc(1em * var(--n-last, 1)); line-height: 1.4; white-space: nowrap; }
+
+/* The last minute of the video's bitrate. */
+.nfo .n-graph { position: relative; flex: 0 1 11em; min-width: 0; margin: 0.35em 5px 0 auto; }
+.nfo .n-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linejoin: round; }
+.nfo .n-graph path { vector-effect: non-scaling-stroke; } .nfo .n-below { fill: rgba(74, 168, 224, 0.16); } .nfo .n-mean { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 5; } .nfo .n-line { stroke: var(--blue); stroke-width: 2; }
+.nfo .n-graph u { position: absolute; width: 11px; height: 11px; margin: -5.5px; border: 1.5px solid #000; border-radius: 50%; background: var(--blue); }
+.nfo .n-graph s { position: absolute; top: 0; bottom: 0; width: 1px; background: #4a5160; }
+
+/* The columns. */
+.nfo .n-column { position: relative; min-width: 0; padding: 1.1em 1.35em 0.9em; display: flex; flex-direction: column; }
+.nfo h2 { flex: none; min-width: 0; display: flex; align-items: center; gap: 0.7em; margin: 0 0 0.45em; color: var(--soft); font-size: 0.84em; line-height: 1.6; font-weight: 600; letter-spacing: 0.08em; }
+.nfo h2 svg { flex: none; width: 1.4em; height: 1.4em; fill: none; stroke: var(--soft); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nfo .n-pick { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: 24px; height: 24px; margin: -8px 0 -8px 4px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--soft); cursor: pointer; }
+.nfo h2 .n-pick { margin-left: calc(4px - 0.7em); } .nfo .n-pick svg { width: 12px; height: 12px; margin: 0; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.nfo .n-pick::after { content: ""; position: absolute; inset: -8px -10px; } /* easier to touch */
+@media (hover: hover) { .nfo .n-pick:hover { color: var(--ink); background: var(--raise); } }
+.nfo .n-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nfo .n-three { flex: none; display: grid; grid-template-columns: auto 3.1em 3.7em; text-align: right; margin-left: auto; }
+.nfo h2 .n-three { color: var(--faint); font-weight: 400; letter-spacing: 0; grid-template-columns: auto 3.69em 4.4em; }
+.nfo .n-fact { flex: 0 1 3.7em; min-height: 1.85em; display: flex; align-items: center; gap: 0.7em; border-top: 1px solid var(--rule); white-space: nowrap; }
+.nfo h2 + .n-fact { border-top-color: transparent; }
+.nfo .n-fact > span { flex: 0 0 auto; color: var(--soft); }
+.nfo .n-fact > div { min-width: 0; margin-left: auto; display: flex; align-items: center; } .nfo .n-fact > .n-three { display: grid; } .nfo .n-fact b { font-weight: 600; } .nfo .n-fact i { font-style: normal; color: var(--soft); margin-left: 0.35em; } .nfo .n-fact i:first-child { margin-left: 0; }
+.nfo .n-fact .n-dot { margin-right: 0.5em; } .nfo .n-fact .n-meter { width: 5.4em; } .nfo .n-fact .n-meter + b, .nfo .n-fact .n-cores + b { width: 3.2em; text-align: right; }
+.nfo .n-cores { display: flex; gap: 0.28em; height: 1.35em; } .nfo .n-cores u { position: relative; width: 0.78em; border-radius: 2px; background: var(--empty); overflow: hidden; } .nfo .n-cores i { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; background: var(--ink); transition: height 0.4s; }
+
+/* The whole panel. */
+.nfo.n-whole { display: grid; align-content: start; grid-template-columns: 361fr 353fr 355fr 395fr 360fr; grid-template-rows: auto 1fr; border: 1px solid var(--edge); border-radius: 10px; background: var(--ground); }
+.nfo.n-empty { display: flex; align-items: center; justify-content: center; }
+.nfo .n-why { padding: 0 16px; font-size: 20px; font-weight: 600; text-align: center; }
+/* Too narrow for five: the large ones in two rows, then the columns, a few beside each other. */
+.nfo.n-six, .nfo.n-four, .nfo.n-one { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none; gap: 10px; border: 0; border-radius: 0; background: none; }
+.n-six .n-cell, .n-six .n-column, .n-four .n-cell, .n-four .n-column, .n-one .n-cell, .n-one .n-column { border: 1px solid var(--edge); border-radius: 6px; background: var(--ground); }
+.nfo:is(.n-six, .n-four, .n-one) :is(.n-cell, .n-column)::before { display: none; }
+.nfo:is(.n-six, .n-four, .n-one) .n-cell { grid-column: span 2; padding: 0.8em 1.1em 0.85em; } .nfo:is(.n-six, .n-four) :is(.n-cell.rate, .n-cell.goes) { grid-column: span 3; } .nfo:is(.n-six, .n-four, .n-one) .n-graph { flex-basis: 16em; }
+.nfo:is(.n-six, .n-four, .n-one) .n-column { grid-column: span 2; padding: 0.95em 1.1em 0.4em; } .n-six .n-column:is(.light, .box) { grid-column: span 3; } .nfo:is(.n-six, .n-four, .n-one) .n-fact { flex: none; height: 2.05em; }
+.nfo.n-four .n-column { grid-column: span 3; } .nfo.n-four .n-column.box { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.4em; } .n-four .n-column.box h2 { grid-column: 1 / -1; } .n-four .n-column.box h2 + .n-fact + .n-fact { border-top-color: transparent; }
+/* A phone on its side; and held upright: one thing under the other. */
+.nfo.n-low { gap: 6px; }
+.nfo.n-one { gap: 8px; }
+.nfo.n-one :is(.n-cell, .n-column) { grid-column: 1 / -1; } .nfo.n-one .n-cell:is(.size, .sound) { grid-column: span 3; padding-right: 0.6em; } .nfo.n-one .n-cell:is(.size, .sound) p { font-size: calc(1.38em * var(--n-part, 1)); line-height: 1.58; }
+.nfo.n-one .n-fact { height: 2.2em; }
+
+/* One of its pieces alone. */
+.nfo.n-alone { border: 1px solid var(--edge); border-radius: 6px; background: var(--card); }
+.n-alone > .n-cell { height: 100%; align-items: center; padding: 0.7em 1.1em; border: 0; } .n-alone .n-graph { align-self: stretch; margin-top: 0.3em; margin-bottom: 0.2em; }
+.nfo .n-cell.off :is(p, div > span) { color: var(--faint); } .nfo.n-short .n-cell { padding: 0.55em 1.1em; } .n-short .n-cell > div > span, .n-bare .n-graph { display: none; }
+.n-high > .n-cell.rate { flex-direction: column; align-items: stretch; justify-content: center; gap: 0.6em; padding: 1em 1.1em; } .n-high > .n-cell.rate > div:first-child { flex: none; } .n-high .n-graph { flex: 0 1 9em; width: auto; margin: 0.4em 5px 0.3em 0; }
+.n-alone > .n-column { min-height: 100%; height: 100%; padding: 0.95em 1.1em 0.7em; }
+.n-two > .n-column { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto repeat(var(--n-cut), minmax(1.85em, 3.7em)); align-content: start; column-gap: 2.4em; } .n-two h2 { grid-column: 1 / -1; grid-row: 1; } .n-two .n-fact.top { border-top-color: transparent; }
+.nfo .n-none { position: absolute; left: 1.1em; right: 1.1em; top: 50%; color: var(--faint); text-align: center; }
+
+/* What may be put on the board, and one of its modules changed (the column « Modules »). */
+.nfo-lib { --edge: #2a2f39; --rule: #1d2129; --raise: #14171d; --soft: #a3abb9; font-size: 13.4px; line-height: 1.25; }
+.nfo-lib[hidden] { display: none; }
+.nfo-lib svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nfo-lib button { margin: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nfo-lib h3 { padding: 10px 6px 6px; color: var(--faint); font-size: 11.5px; line-height: 1.35; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.nfo-lib b { display: block; font-size: 13.8px; font-weight: 500; } .nfo-lib small { display: block; color: var(--faint); font-size: 12px; }
+.nfo-lib .n-item { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 11px; padding: 0 8px 0 6px; border-radius: 8px; }
+.nfo-lib .n-pic { flex: none; width: 52px; height: 33px; display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 4px; background: #000; color: var(--soft); } .nfo-lib .n-pic svg { width: 20px; height: 20px; stroke-width: 1.5; }
+.nfo-lib .n-add { flex: none; width: 26px; height: 26px; margin-left: auto; display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 7px; }
+.nfo-lib .on b { color: var(--soft); } .nfo-lib .on .n-add { border-color: transparent; color: var(--good); }
+.nfo-lib .n-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px; }
+.nfo-lib .n-chips button, .nfo-lib .n-all { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 7px; border: 1px solid var(--edge); border-radius: 7px; font-size: 13px; font-weight: 500; white-space: nowrap; } .nfo-lib .n-chips svg, .nfo-lib .n-all svg { width: 13px; height: 13px; }
+.nfo-lib .n-all { flex: none; height: 26px; gap: 5px; padding: 0 9px 0 6px; font-size: 12.6px; }
+.nfo-lib .n-chips .on, .nfo-lib .n-all.on { border-color: transparent; background: var(--raise); color: var(--soft); } .nfo-lib .n-chips .on svg, .nfo-lib .n-all.on svg { color: var(--good); }
+.nfo-lib .n-sec { border-radius: 9px; } .nfo-lib .n-sec.open { margin-bottom: 3px; background: #0f1217; }
+.nfo-lib .n-head { display: flex; align-items: center; gap: 8px; padding-right: 8px; border-radius: 8px; }
+.nfo-lib .n-fold { flex: 1; min-width: 0; min-height: 41px; display: flex; align-items: center; gap: 9px; padding: 0 4px; border-radius: 8px; } .nfo-lib .n-fold > svg { flex: none; width: 17px; height: 17px; color: var(--soft); }
+.nfo-lib .n-arrow { flex: none; color: var(--soft); transform: rotate(-90deg); } .nfo-lib .n-arrow svg { width: 11px; height: 11px; stroke-width: 2.4; } .nfo-lib .open .n-arrow { transform: none; }
+.nfo-lib .n-rows { padding: 0 8px 6px 27px; } .nfo-lib .n-rows button { width: 100%; min-height: 26px; display: flex; align-items: center; gap: 9px; color: var(--soft); border-radius: 5px; }
+.nfo-lib .n-rows i { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border: 1.5px solid #454c5a; border-radius: 4px; } .nfo-lib .n-rows i svg { width: 11px; height: 11px; stroke-width: 3; }
+.nfo-lib .n-rows span { flex: none; white-space: nowrap; } .nfo-lib .n-rows em { flex: 1; min-width: 0; overflow: hidden; color: var(--faint); font-size: 12px; font-style: normal; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.nfo-lib .n-rows .on { color: var(--ink); font-weight: 500; } .nfo-lib .n-rows .on i { border-color: var(--accent); background: var(--accent); color: #fff; } .nfo-lib .n-rows em { font-weight: 400; }
+.nfo-lib .n-take { position: sticky; z-index: 1; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px 11px 16px; border-top: 1px solid var(--rule); background: #10131a; } .nfo-lib .n-take span { min-width: 0; } .nfo-lib .n-take b { font-weight: 600; } .nfo-lib .n-take small { font-size: 12.3px; }
+.nfo-lib .n-take button { flex: none; height: 34px; padding: 0 16px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; }
+/* A module of chosen rows. */
+.nfo-lib input { display: block; width: calc(100% - 8px); height: 34px; margin: 0 4px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 8px; background: #0a0c10; color: var(--ink); font: inherit; -webkit-user-select: text; user-select: text; } .nfo-lib input::placeholder { color: var(--faint); opacity: 1; }
+.nfo-lib .n-order { padding: 0 4px; }
+.nfo-lib .n-one-row { position: relative; height: 34px; display: flex; align-items: center; gap: 4px; border-radius: 7px; } .nfo-lib .n-one-row > span { white-space: nowrap; } .nfo-lib .n-one-row small { flex: 1; min-width: 0; margin-left: 8px; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.nfo-lib .moving .n-one-row { transition: transform 0.14s; } .nfo-lib .n-one-row.held { z-index: 1; background: #1b1f27; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); transition: none; }
+.nfo-lib .n-grip, .nfo-lib .n-out { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); } .nfo-lib .n-grip { cursor: grab; touch-action: none; } .nfo-lib .held .n-grip { cursor: grabbing; color: var(--ink); } .nfo-lib :is(button, input):focus-visible { outline-offset: -2px; } .nfo-lib .n-grip svg { stroke-width: 2.6; } .nfo-lib .n-out:disabled { opacity: 0.3; cursor: default; }
+@media (hover: hover) { .nfo-lib .n-item:hover, .nfo-lib .n-head:hover, .nfo-lib .n-one-row:hover { background: var(--raise); } .nfo-lib .n-rows button:hover, .nfo-lib .n-out:not(:disabled):hover, .nfo-lib .n-grip:hover { color: var(--ink); } .nfo-lib .n-chips button:not(.on):hover, .nfo-lib .n-all:not(.on):hover { border-color: #454c5a; } }
+/* Under a finger, larger. */
+@media (pointer: coarse) { .nfo-lib .n-rows button { min-height: 38px; } .nfo-lib .n-chips button { height: 36px; } .nfo-lib .n-all { height: 34px; } .nfo-lib .n-fold { min-height: 48px; } .nfo-lib .n-one-row { height: 42px; } .nfo-lib .n-grip, .nfo-lib .n-out { width: 40px; height: 40px; } .nfo-lib .n-take button { height: 40px; } .nfo-lib input { height: 40px; font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .nfo *, .nfo-lib * { transition: none !important; } }

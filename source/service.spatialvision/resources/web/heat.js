@@ -18,13 +18,16 @@
   function room(at, floor, sides, allPairs, lows, listener = false) {
     return { at, floor, sides, allPairs, lows, listener, heard: at.map(([x, y], n) => (floor[n] ? [x, y] : null)) };
   }
-  // Today's 7.1.4 (scene.STANDARD), as the TV's heat maps have it for the original mix.
+  // The channels of the original mix (scene.Mix), as the TV's heat maps have them: where the film has them, those up
+  // high in the corners of the ceiling.
   const TODAY = room([[-1, -1, 0], [-1, 0, 0], [-1, 1, 0], [1, -1, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
-    [-0.6, -0.6, 1], [-0.6, 0.6, 1], [0.6, -0.6, 1], [0.6, 0.6, 1], [0.5, 1, 0]],
+    [-1, -1, 1], [-1, 1, 1], [1, -1, 1], [1, 1, 1], [0.5, 1, 0]],
   [true, true, true, true, true, true, true, false, false, false, false, true],
   [[2, 5, 6], [2, 6, -1], [6, 5, -1], [2, 1, -1], [5, 4, -1], [1, 0, -1], [4, 3, -1], [0, 3, -1]], // heat.NEIGHBOURS
   [[6, 5, -1], [5, 4, -1], [4, 3, -1], [3, 0, -1], [0, 1, -1], [1, 2, -1], [2, 6, -1], [2, 5, 6],
     [8, 7, -1], [10, 9, -1], [8, 10, -1], [7, 9, -1]], [[11, 1]]);
+  // The same in headphones, the bass all around the head (heatstage.DomeHeat).
+  const AROUND = room([...TODAY.at.slice(0, 11), [0, 0, 0]], TODAY.floor, TODAY.sides, TODAY.allPairs, TODAY.lows);
   /** The listener's room, as web.py tells it (heat_room_told). */
   const roomOf = (told) => room(told.places, told.floor, told.pairs, told.all_pairs, told.lows, true);
   // heat.COLOURS: (dB, opacity, colour); below the first one there is none.
@@ -153,21 +156,11 @@
   }
   /** The same on the floor of that room (heat._heard, heat._heard_room). */
   const heardFrom = (looks, r = TODAY, parts = new Map(), change = Infinity) => shared(looks, r.heard, r.sides, parts, change);
-  function along([x, y]) { // heat._along: how far round the walls from the front left corner, 0 to 1
-    const reach = Math.max(Math.abs(x), Math.abs(y)) || 1;
-    x /= reach; y /= reach;
-    return (y === 1 ? 1 + x : x === 1 ? 3 - y : y === -1 ? 5 - x : 7 + y) / 8;
-  }
-  const WALL = 32; // places along the walls (make_heat.PLACES)
-  function wall(number) { // make_heat.wall: one of them, from the front left corner on, clockwise
-    const far = 8 * number / WALL, side = Math.floor(far / 2), rest = far % 2 - 1;
-    return [[rest, 1], [1, -rest], [-rest, -1], [-1, rest]][side];
-  }
-  /** What is heard on the floor, film time after film time: how loud at each place along the walls. */
+  /** What is heard on the floor, film time after film time, and from where. */
   class Flat {
     constructor(r = TODAY) { this.room = r; this.restart(); }
-    restart() { this.last = new Map(); this.parts = new Map(); this.at = 0; this.weights = null; }
-    /** At that film time, from the last moments' dB of the room's speakers up to it: the weights. */
+    restart() { this.last = new Map(); this.parts = new Map(); this.at = 0; }
+    /** At that film time, from the last moments' dB of the room's speakers up to it: [[place, power]]. */
     step(when, looks) {
       const since = Math.max(0, when - this.at), cooled = FALL * since;
       const found = heardFrom(looks, this.room, this.parts, EASE * since);
@@ -176,33 +169,17 @@
         if (level - cooled > heard) found.set(which, [there, level - cooled]);
       }
       this.last = found; this.at = when;
-      const weights = new Array(WALL).fill(0);
-      for (const [place, level] of found.values()) {
-        const p = power(level), x = along(place) * WALL, first = Math.floor(x), part = x - first;
-        weights[first % WALL] += p * (1 - part);
-        weights[(first + 1) % WALL] += p * part;
-      }
-      this.weights = weights;
-      return weights;
+      return [...found.values()].map(([place, level]) => [place, power(level)]);
     }
   }
-  // heat.Balls: balls all over the floor, as hot as what is heard there.
+  // heat.Balls: balls all over the floor, as hot as what is heard there. Without a graphics card, of a few shades.
   const BALLS = { STEPS: 25, COLD: SILENT_DB, HOT: -7 };
-  /** What a sound at each place along the walls does to each ball, 0 to 1, from web.py's /heat. */
-  const ballHeats = (tables) => tables.balls.map((row) => row.map((each) => each / 65535));
-  /** The colour of each ball (0 to 24), from the weights and what each place does to each ball. */
-  function ballSteps(weights, heats, count) {
-    let powers = new Array(count).fill(1e-9);
-    weights.forEach((weight, n) => {
-      if (weight > 1e-8) { const row = heats[n]; powers = powers.map((p, b) => p + weight * row[b]); }
-    });
-    const step = (BALLS.HOT - BALLS.COLD) / (BALLS.STEPS - 1);
-    return powers.map((p) => Math.min(BALLS.STEPS - 1, Math.max(0, pyRound((10 * Math.log10(p) - BALLS.COLD) / step))));
-  }
+  /** The step of the palette of that dB, of so many. */
+  const stepOf = (level) => Math.min(BALLS.STEPS - 1, Math.max(0, pyRound((level - BALLS.COLD) * (BALLS.STEPS - 1) / (BALLS.HOT - BALLS.COLD))));
   // The floor in squares, 12 across and 15 along up to the walls drawn, without those the seat stands on,
   // the far ones first (make_heat.cells): [x, y] each, y in the room's units. box: [half its width, half its
   // depth] where the walls are (scene.room_told's "walls"); without it, through the speakers ("tight").
-  const BALL_CELL = 2 / 12, ACROSS = 12, ALONG = 15;
+  const ACROSS = 12, ALONG = 15;
   function ballCells(depth, nearness, box = [1, depth]) {
     const [wide, deep] = box, across = 2 * wide / ACROSS, along = 2 * deep / ALONG, xs = [], ys = [], cells = [];
     for (let k = 0; k < ACROSS; k++) xs.push(-wide + across / 2 + k * across);
@@ -210,7 +187,7 @@
     for (const x of xs) for (const y of ys) if (Math.max(Math.abs(x), Math.abs(y)) > 0.2) cells.push([x, y]);
     return cells.map((cell) => [cell, nearness(cell[0], cell[1] / depth, 0)]).sort((a, b) => a[1] - b[1]).map((each) => each[0]);
   }
-  /** How large a square of them is (make_heat.CELL): the balls are as large as it allows. BALL_CELL "tight". */
+  /** How large a square of them is (make_heat.CELL): the balls are as large as it allows. */
   const ballCell = (box = [1, 1.25]) => Math.min(2 * box[0] / ACROSS, 2 * box[1] / ALONG);
 
   // ---- the comets of a film with objects (heat.Comets; the setting's name, "dots", is from before them)
@@ -238,15 +215,14 @@
         if (left.length) this.kept.set(index, left); else this.kept.delete(index);
       }
     }
-    /** [[index, [[x, y, z as shown, how wide of the room's width, how bright (up to LEVELS), its colour (0 to
-     * STEPS - 1), whether the head]]]] of each one, its way from the oldest look on (as heat.Comets.stamps has
-     * it, before the picture's pixels): its tail goes back no further than a jump. */
-    chains(when = this.at) {
+    /** [[index, [[x, y, z as shown, how wide of the room's width, how bright, 0 to 1, dB, whether the head]]]] of each
+     * one, its way from the oldest look on (heat.chains): its tail goes back no further than a jump. */
+    chains(when = this.at, heads = this.heads) {
       const C = COMETS, made = [], far = C.BREAK * C.BREAK;
-      const indexes = [...new Set([...this.kept.keys(), ...this.heads.keys()])].sort((a, b) => a - b);
+      const indexes = [...new Set([...this.kept.keys(), ...heads.keys()])].sort((a, b) => a - b);
       for (const index of indexes) {
         const way = (this.kept.get(index) || []).map(([k, ...look]) => [when - k / C.RATE, look]);
-        if (this.heads.has(index)) way.push([null, this.heads.get(index)]);
+        if (heads.has(index)) way.push([null, heads.get(index)]);
         let first = way.length - 1;
         while (first > 0) {
           const [x, y, z] = way[first - 1][1], [a, b, c] = way[first][1];
@@ -254,10 +230,9 @@
           first--;
         }
         made.push([index, way.slice(first).map(([age, [x, y, z, level]]) => {
-          const colour = Math.min(C.STEPS - 1, Math.max(0, pyRound((level - C.COLD) * (C.STEPS - 1) / (C.HOT - C.COLD))));
-          if (age === null) return [x, y, z, C.HEAD, C.LEVELS, colour, true];
+          if (age === null) return [x, y, z, C.HEAD, 1, level, true];
           const part = age < C.TAIL ? age / C.TAIL : 1;
-          return [x, y, z, C.BODY[0] + (C.BODY[1] - C.BODY[0]) * part, C.LEVELS * C.BRIGHT * (1 - part) ** C.FADE, colour, false];
+          return [x, y, z, C.BODY[0] + (C.BODY[1] - C.BODY[0]) * part, C.BRIGHT * (1 - part) ** C.FADE, level, false];
         })]);
       }
       return made;
@@ -348,79 +323,9 @@
     }
   }
 
-  // ---- the fog's air: how thick it is in each cell of the room, for app.js to look through (make_fog.kernel)
-  const GRID = [20, 25, 10], CELLS = GRID[0] * GRID[1] * GRID[2], SLOPE = 24, LOSS = 7, CORE = 0.12;
-  let crossing = 0; // the fog across a sound's way
-  for (let a = -3; a <= 3; a += 0.0015) crossing += 10 ** (-SLOPE * (Math.sqrt(a * a + CORE * CORE) - CORE) / 10) * 0.0015;
-  class Air {
-    /** Of a room of that depth and height, its width being 2. lift: the height of what is at ear height, of
-     * the room's (scene.lifted); ear: the height the fog of each sound goes toward (scene.fog_ear). box: half
-     * the width, half the depth and the height of where its walls and its ceiling are drawn (scene.room_told's
-     * "walls"), which the fog fills (make_fog.rays); without it, through the speakers ("tight"). */
-    constructor(depth, height, lift, ear, box = [1, depth, height]) {
-      const [wide, deep, high] = box;
-      this.depth = depth; this.height = height; this.box = [wide, deep, high];
-      this.homes = FOG_PLACES.map(([x, y, z]) => [x, y * depth, (lift + (1 - lift) * z) * height]);
-      this.ways = this.homes.map(([x, y, z]) => [-x, -y, ear - z]);
-      const [nx, ny, nz] = GRID;
-      this.kernels = this.homes.map((_, p) => {
-        const kernel = new Float32Array(CELLS);
-        for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
-          kernel[(j * nz + k) * nx + i] = this.thick(p, -wide + (i + 0.5) * 2 * wide / nx, -deep + (j + 0.5) * 2 * deep / ny, (k + 0.5) * high / nz);
-        }
-        return kernel;
-      });
-      this.from = null;
-    }
-    /** How thick the fog of a sound at place p is there: lost to the sides, and less on its way to the listener. */
-    thick(p, x, y, z) {
-      const [hx, hy, hz] = this.homes[p], [wx, wy, wz] = this.ways[p], far2 = wx * wx + wy * wy + wz * wz;
-      x -= hx; y -= hy; z -= hz;
-      const part = Math.min(1, Math.max(0, (x * wx + y * wy + z * wz) / far2));
-      const off = Math.sqrt((x - part * wx) ** 2 + (y - part * wy) ** 2 + (z - part * wz) ** 2 + CORE * CORE) - CORE;
-      return 10 ** (-(SLOPE * off + LOSS * part * Math.sqrt(far2)) / 10);
-    }
-    /** As the TV's table has each place's picture as bright as any other's (make_fog.py), so that a sound shows
-     * as loud as it is wherever it is: what each is to be times, seen from that point. */
-    seenFrom(eye) {
-      if (this.from && Math.hypot(...eye.map((v, k) => v - this.from[k])) < 0.2) return false; // as good as the same
-      this.from = eye.slice();
-      const [wide, deep, top] = this.box, low = [-wide, -deep, 0], high = [wide, deep, top], STEPS = 24;
-      this.gains = this.homes.map((home, p) => {
-        let most = 0;
-        for (const along of [0, 0.06, 0.14, 0.25, 0.4, 0.7]) { // the brightest is near where it is
-          const ray = home.map((v, k) => v + along * this.ways[p][k] - eye[k]), long = Math.hypot(...ray);
-          let enter = 0, leave = Infinity;
-          for (let k = 0; k < 3; k++) {
-            ray[k] = ray[k] / long || 1e-9;
-            const a = (low[k] - eye[k]) / ray[k], b = (high[k] - eye[k]) / ray[k];
-            enter = Math.max(enter, Math.min(a, b)); leave = Math.min(leave, Math.max(a, b));
-          }
-          const step = (leave - enter) / STEPS;
-          if (!(step > 0)) continue;
-          let sum = 0;
-          for (let k = 0; k < STEPS; k++) {
-            const t = enter + (k + 0.5) * step;
-            sum += this.thick(p, eye[0] + ray[0] * t, eye[1] + ray[1] * t, eye[2] + ray[2] * t);
-          }
-          most = Math.max(most, sum * step);
-        }
-        return most > 0 ? crossing / most : 1;
-      });
-      return true;
-    }
-    /** How thick the fog is in each cell, with these levels of the places. */
-    fill(levels, out) {
-      out.fill(0);
-      levels.forEach((level, p) => {
-        const w = power(level);
-        if (w <= 1.1e-7) return; // silent (fog.Fog._fog)
-        const kernel = this.kernels[p], much = w * this.gains[p];
-        for (let c = 0; c < CELLS; c++) out[c] += much * kernel[c];
-      });
-      return out;
-    }
-  }
+  // How much fog there is across a sound's way (make_fog.kernel): as loud as the sound.
+  let crossing = 0;
+  for (let a = -3; a <= 3; a += 0.0015) crossing += 10 ** (-24 * (Math.sqrt(a * a + 0.0144) - 0.12) / 10) * 0.0015;
 
   // ---- colours (heat._Picture._look, and each look's palette)
   function look(colours, level, stops = COLOURS[colours]) { // [opacity, colour] of something that loud
@@ -460,26 +365,26 @@
   /** One page's heat map of one look, brought from moment to moment as web.py tells them. */
   class Map_ {
     /** r: the speakers it knows: the listener's (roomOf), with the grid of their volumes; or today's
-     * 7.1.4 of the original mix (TODAY). tables: of the room drawn, web.py's /heat (for the balls). */
-    constructor(look, tables, grid, r = TODAY) {
+     * 7.1.4 of the original mix (TODAY, AROUND). */
+    constructor(look, grid, r = TODAY) {
       this.look = look; this.grid = grid; this.room = r;
       this.key = r.listener ? (name) => "r" + name : (name) => name; // what web.py tells for it
       if (look === "dots") this.comets = new Comets();
-      if (look === "balls") { this.heats = ballHeats(tables); this.count = tables.balls[0].length; }
       this.restart();
     }
     restart() {
-      this.t = null; this.weights = null; this.steps = null;
+      this.t = null; this.sources = null; this.levels = null;
       if (this.look === "fog") this.fog = new Fog(this.room);
       if (this.look === "dots") this.comets.restart();
       if (this.look === "sheet" || this.look === "balls") this.flat = new Flat(this.room);
     }
-    /** Brought to that moment; false if it has nothing for it (nothing drawn then changes). */
-    step(moment) {
-      this.t = moment.t;
+    /** Brought to that moment; false if it has nothing for it (nothing drawn then changes; told again, it may have). `held`:
+     * the film is paused there, and nothing of what came before may be known: what is heard is as if it had been for a while. */
+    step(moment, held = false) {
       if (this.look === "fog") {
         const told = moment[this.key("f")];
         if (!told) return false;
+        if (held && this.fog.at === null) this.fog.at = moment.t - 0.9 * FOG.RUN_UP;
         this.fog.to(moment.t, told);
         this.levels = this.fog.levels;
       } else if (this.look === "dots") {
@@ -490,15 +395,15 @@
         if (moment[this.key("nw")]) return false;
         const looks = this.grid.looks(moment.t, MOMENTS);
         if (!looks.length) return false;
-        this.weights = this.flat.step(moment.t, looks);
-        if (this.look === "balls") this.steps = ballSteps(this.weights, this.heats, this.count);
+        this.sources = this.flat.step(moment.t, looks);
       }
+      this.t = moment.t;
       return true;
     }
   }
 
-  const api = { SILENT_DB, TODAY, roomOf, COLOURS, flatStops, MOMENTS, BALLS, COMETS, FOG, FOG_PLACES, BALL_CELL, WALL, GRID, crossing,
-    pyRound, pyRoundTo, pySum, same, heardFrom, along, wall, Flat, ballHeats, ballSteps, ballCells, ballCell, Comets, cometInk, Fog, Air, stepLook, Grid, Map: Map_ };
+  const api = { SILENT_DB, TODAY, AROUND, roomOf, COLOURS, flatStops, MOMENTS, BALLS, COMETS, FOG, FOG_PLACES, crossing, power,
+    pyRound, pyRoundTo, pySum, same, heardFrom, Flat, ballCells, ballCell, look, stepOf, Comets, cometInk, Fog, stepLook, Grid, Map: Map_ };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Heat = api;
 })(typeof self !== "undefined" ? self : this);

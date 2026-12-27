@@ -1,0 +1,2713 @@
+# Spatial Vision
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: it_it\n"
+
+msgctxt "#32000"
+msgid "Display"
+msgstr "Visualizza"
+
+msgctxt "#32002"
+msgid "Position"
+msgstr "Posizione"
+
+msgctxt "#32003"
+msgid "Bottom right"
+msgstr "In basso a destra"
+
+msgctxt "#32004"
+msgid "Bottom left"
+msgstr "In basso a sinistra"
+
+msgctxt "#32005"
+msgid "Top right"
+msgstr "In alto a destra"
+
+msgctxt "#32006"
+msgid "Top left"
+msgstr "In alto a sinistra"
+
+msgctxt "#32007"
+msgid "Size"
+msgstr "Scala"
+
+msgctxt "#32008"
+msgid "A/V sync (ms)"
+msgstr "Sincronia A/V (ms)"
+
+msgctxt "#32009"
+msgid "Audio source"
+msgstr "Sorgente audio"
+
+msgctxt "#32010"
+msgid "Prefer the immersive track"
+msgstr "Priorità traccia immersiva"
+
+msgctxt "#32011"
+msgid "Streamed videos"
+msgstr "Video in streaming"
+
+msgctxt "#32012"
+msgid "Style"
+msgstr "Stile"
+
+msgctxt "#32013"
+msgid "Glass"
+msgstr "Vetro"
+
+msgctxt "#32014"
+msgid "Solid"
+msgstr "Pieno"
+
+msgctxt "#32015"
+msgid "Automatic"
+msgstr "Automatico"
+
+msgctxt "#32016"
+msgid "Height markers: speakers"
+msgstr "Indicatori di altezza: diffusori"
+
+msgctxt "#32017"
+msgid "Scene appearance"
+msgstr "Aspetto della scena"
+
+msgctxt "#32018"
+msgid "Custom"
+msgstr "Personale"
+
+msgctxt "#32019"
+msgid "Picture area"
+msgstr "Area immagine"
+
+msgctxt "#32020"
+msgid "Picture area opacity"
+msgstr "Opacità dell'area"
+
+msgctxt "#32021"
+msgid "Height"
+msgstr "Altezza"
+
+msgctxt "#32023"
+msgid "Background opacity"
+msgstr "Opacità sfondo"
+
+msgctxt "#32024"
+msgid "0 Objects"
+msgstr "0 oggetti"
+
+msgctxt "#32025"
+msgid "1 Object"
+msgstr "1 oggetto"
+
+msgctxt "#32026"
+msgid "%d Objects"
+msgstr "%d oggetti"
+
+msgctxt "#32027"
+msgid "Seat opacity"
+msgstr "Opacità seduta"
+
+msgctxt "#32028"
+msgid "General"
+msgstr "Generali"
+
+msgctxt "#32029"
+msgid "Appearance"
+msgstr "Aspetto"
+
+msgctxt "#32030"
+msgid "Window"
+msgstr "Finestra"
+
+msgctxt "#32031"
+msgid "3D scene"
+msgstr "Scena 3D"
+
+msgctxt "#32032"
+msgid "Objects only"
+msgstr "Solo oggetti"
+
+msgctxt "#32033"
+msgid "Style for immersive sound"
+msgstr "Stile per audio immersivo"
+
+msgctxt "#32034"
+msgid "Fog"
+msgstr "Nebbia"
+
+msgctxt "#32035"
+msgid "Motion"
+msgstr "Movimento"
+
+msgctxt "#32036"
+msgid "Height markers: objects"
+msgstr "Indicatori di altezza: oggetti"
+
+msgctxt "#32037"
+msgid "Heatmap"
+msgstr "Heatmap"
+
+msgctxt "#32038"
+msgid "Heatmap mode"
+msgstr "Modalità heatmap"
+
+msgctxt "#32039"
+msgid "Style for multichannel sound"
+msgstr "Stile per audio multicanale"
+
+msgctxt "#32040"
+msgid "Floor glow"
+msgstr "Luce a terra"
+
+msgctxt "#32041"
+msgid "Original mix"
+msgstr "Mix originale"
+
+msgctxt "#32042"
+msgid "Floor orbs"
+msgstr "Sfere a terra"
+
+msgctxt "#32043"
+msgid "Heatmap appearance"
+msgstr "Aspetto della heatmap"
+
+msgctxt "#32044"
+msgid "VU meter"
+msgstr "VU meter"
+
+msgctxt "#32045"
+msgid "Weather"
+msgstr "Meteo"
+
+msgctxt "#32046"
+msgid "Format logo"
+msgstr "Logo formato"
+
+msgctxt "#32047"
+msgid "Object count"
+msgstr "Numero oggetti"
+
+msgctxt "#32048"
+msgid "Channel layout"
+msgstr "Disposizione dei canali"
+
+msgctxt "#32049"
+msgid "Hidden"
+msgstr "No"
+
+msgctxt "#32050"
+msgid "Moving objects"
+msgstr "Oggetti in movimento"
+
+msgctxt "#32051"
+msgid "All objects"
+msgstr "Tutti gli oggetti"
+
+msgctxt "#32052"
+msgid "Multi-screen"
+msgstr "Multischermo"
+
+msgctxt "#32053"
+msgid "Web page"
+msgstr "Pagina web"
+
+msgctxt "#32054"
+msgid "Show on a tablet, phone or PC"
+msgstr "Mostra su tablet, telefono o PC"
+
+msgctxt "#32055"
+msgid "Port"
+msgstr "Porta"
+
+msgctxt "#32056"
+msgid "Page address"
+msgstr "Indirizzo pagina"
+
+msgctxt "#32057"
+msgid "Open this address in a web browser on a tablet, phone or PC on your home network:"
+msgstr "Aprire questo indirizzo nel browser web di un tablet, un telefono o un PC della rete domestica:"
+
+msgctxt "#32058"
+msgid "Or scan the QR code with your camera."
+msgstr "O inquadrare il codice QR con la fotocamera."
+
+msgctxt "#32059"
+msgid "First turn on “Show on a tablet, phone or PC” in the add-on settings."
+msgstr "Attivare prima “Mostra su tablet, telefono o PC” nelle impostazioni dell'add-on."
+
+msgctxt "#32060"
+msgid "Remote"
+msgstr "Telecomando"
+
+msgctxt "#32061"
+msgid "Shortcut key"
+msgstr "Tasto rapido"
+
+msgctxt "#32063"
+msgid "Key assigned: long press"
+msgstr "Tasto assegnato: pressione prolungata"
+
+msgctxt "#32064"
+msgid "Key assigned: short press"
+msgstr "Tasto assegnato: pressione breve"
+
+msgctxt "#32065"
+msgid "Choose another key"
+msgstr "Scegli un altro tasto"
+
+msgctxt "#32066"
+msgid "Remove the key"
+msgstr "Rimuovi il tasto"
+
+msgctxt "#32067"
+msgid "Press the key you want to use"
+msgstr "Premere il tasto da utilizzare"
+
+msgctxt "#32068"
+msgid "During playback, it will open the view selector. Press Back to cancel."
+msgstr "Durante la riproduzione aprirà il selettore viste. Indietro per annullare."
+
+msgctxt "#32069"
+msgid "No key was pressed."
+msgstr "Nessun tasto premuto."
+
+msgctxt "#32070"
+msgid "Kodi does not recognise this key. Try another one."
+msgstr "Kodi non riconosce questo tasto. Provarne un altro."
+
+msgctxt "#32071"
+msgid "Long press (recommended: the key keeps its usual function)"
+msgstr "Pressione prolungata (consigliata: il tasto mantiene l'uso abituale)"
+
+msgctxt "#32072"
+msgid "Short press (during playback, the key will only do this)"
+msgstr "Pressione breve (durante la riproduzione il tasto farà solo questo)"
+
+msgctxt "#32073"
+msgid "This remote only supports short presses, so during playback this key will do nothing but open the view selector. Continue?"
+msgstr "Questo telecomando supporta solo pressioni brevi: durante la riproduzione, il tasto servirà soltanto ad aprire il selettore viste. Continuare?"
+
+msgctxt "#32074"
+msgid "During playback, this key is already used for “%s”. Replace it?"
+msgstr "Durante la riproduzione, questo tasto è già usato per “%s”. Sostituire?"
+
+msgctxt "#32075"
+msgid "Done. During playback, a long press on this key opens the view selector."
+msgstr "Fatto. Durante la riproduzione, la pressione prolungata del tasto apre il selettore viste."
+
+msgctxt "#32076"
+msgid "Done. During playback, this key opens the view selector."
+msgstr "Fatto. Durante la riproduzione, il tasto apre il selettore viste."
+
+msgctxt "#32077"
+msgid "Key removed"
+msgstr "Tasto rimosso"
+
+msgctxt "#32078"
+msgid "The keymap file %s could not be read, so it has been left unchanged."
+msgstr "Impossibile leggere il file dei tasti %s: è stato lasciato invariato."
+
+msgctxt "#32079"
+msgid "Stop"
+msgstr "Esci"
+
+msgctxt "#32080"
+msgid "Try again"
+msgstr "Riprova"
+
+msgctxt "#32081"
+msgid "Remember the last choice"
+msgstr "Ricorda l'ultima scelta"
+
+msgctxt "#32082"
+msgid "Synchronisation"
+msgstr "Sincronia"
+
+msgctxt "#32083"
+msgid "Speakers"
+msgstr "Diffusori"
+
+msgctxt "#32084"
+msgid "Layout"
+msgstr "Disposizione"
+
+msgctxt "#32085"
+msgid "Set up the speaker layout"
+msgstr "Configura la disposizione dei diffusori"
+
+msgctxt "#32087"
+msgid "Rounded corners"
+msgstr "Angoli tondi"
+
+msgctxt "#32088"
+msgid "Header"
+msgstr "Testata"
+
+msgctxt "#32089"
+msgid "Window appearance"
+msgstr "Aspetto della finestra"
+
+msgctxt "#32102"
+msgid "Corner of the picture where the 3D view appears."
+msgstr "Angolo dell'immagine in cui appare la vista 3D."
+
+msgctxt "#32107"
+msgid "Size of the 3D view relative to the picture."
+msgstr "Scala della vista 3D rispetto all'immagine."
+
+msgctxt "#32108"
+msgid "Corrects an offset between the 3D view and the video. Above 0, the 3D view is ahead."
+msgstr "Corregge uno sfasamento tra la vista 3D e il video. Sopra 0, la vista 3D è in anticipo."
+
+msgctxt "#32110"
+msgid "Uses the immersive audio track, with 3D objects, when the video has one, even while you listen in another language."
+msgstr "Utilizza la traccia audio immersiva, con oggetti 3D, quando il video ne contiene una, anche se si ascolta un'altra lingua."
+
+msgctxt "#32111"
+msgid "Also shows the 3D view for streamed videos: internet streams and video add-ons.[CR]How it works: the audio is read directly from Kodi's buffer, which fills ahead during playback, so nothing is downloaded twice."
+msgstr "Mostra la vista 3D anche per i video in streaming: flussi Internet e add-on video.[CR]Funzionamento: l'audio viene letto direttamente dal buffer di Kodi, che si riempie in anticipo durante la riproduzione, quindi nulla viene scaricato due volte."
+
+msgctxt "#32112"
+msgid "Look of the speakers and subwoofers. Automatic: glass for immersive sound, solid for multichannel sound."
+msgstr "Aspetto dei diffusori e dei subwoofer. Automatico: vetro per l'audio immersivo, pieno per l'audio multicanale."
+
+msgctxt "#32116"
+msgid "Line and shadow below the height speakers."
+msgstr "Linea e ombra sotto i diffusori in alto."
+
+msgctxt "#32117"
+msgid "Room (height, position, view), placement and colours of the objects, speaker colours, lines below the objects, seat and picture area, with a preview in the room."
+msgstr "Stanza (altezza, posizione, vista), posizionamento e colori degli oggetti, colori dei diffusori, linee sotto gli oggetti, seduta e area immagine, con un'anteprima nella stanza."
+
+msgctxt "#32119"
+msgid "The picture's rectangle on the front wall of the room."
+msgstr "Rettangolo dell'immagine sulla parete frontale della stanza."
+
+msgctxt "#32120"
+msgid "Opacity of the picture area, from 1 to 100%."
+msgstr "Opacità dell'area immagine, da 1 a 100%."
+
+msgctxt "#32121"
+msgid "How the room is drawn, and how precisely it shows height."
+msgstr "Come è disegnata la stanza e con che precisione mostra l'altezza."
+
+msgctxt "#32123"
+msgid "At 0%, the video is fully visible behind the 3D view."
+msgstr "Allo 0%, il video è completamente visibile dietro la vista 3D."
+
+msgctxt "#32127"
+msgid "Opacity of the seat and the listener, from 1 to 100%. To hide them, set the seat to “None” in Scene appearance."
+msgstr "Opacità della seduta e dell'ascoltatore, da 1 a 100%. Per nasconderli, impostare la seduta su “Nessuna” in Aspetto della scena."
+
+msgctxt "#32132"
+msgid "Hides the speakers and subwoofer with immersive sound."
+msgstr "Nasconde i diffusori e il subwoofer con l'audio immersivo."
+
+msgctxt "#32133"
+msgid "Look of the heatmap for immersive sound (with 3D objects)."
+msgstr "Aspetto della heatmap per l'audio immersivo (con oggetti 3D)."
+
+msgctxt "#32136"
+msgid "Line and shadow below the objects to show their height: moving objects only, or all of them."
+msgstr "Linea e ombra sotto gli oggetti per indicarne l'altezza: solo quelli in movimento oppure tutti."
+
+msgctxt "#32138"
+msgid "Replaces the objects and the speakers with a heatmap of the sound."
+msgstr "Sostituisce gli oggetti e i diffusori con una heatmap del suono."
+
+msgctxt "#32139"
+msgid "Look of the heatmap for multichannel sound (without 3D objects)."
+msgstr "Aspetto della heatmap per l'audio multicanale (senza oggetti 3D)."
+
+msgctxt "#32141"
+msgid "Shows the sounds where the mix placed them, not adapted to your speakers."
+msgstr "Mostra i suoni dove li ha collocati il mix, senza adattarli ai diffusori."
+
+msgctxt "#32143"
+msgid "Heatmap style for immersive and multichannel sound, and its colours, with a preview in the room."
+msgstr "Stile della heatmap per l'audio immersivo e multicanale, e relativi colori, con un'anteprima nella stanza."
+
+msgctxt "#32146"
+msgid "Shows the audio format logo at the top of the 3D view."
+msgstr "Mostra il logo del formato audio in alto nella vista 3D."
+
+msgctxt "#32147"
+msgid "Shows the number of active 3D objects at the top of the 3D view."
+msgstr "Mostra il numero di oggetti 3D attivi in alto nella vista 3D."
+
+msgctxt "#32148"
+msgid "Shows the channel layout of multichannel tracks at the top of the 3D view."
+msgstr "Mostra la disposizione dei canali delle tracce multicanale in alto nella vista 3D."
+
+msgctxt "#32154"
+msgid "Shows the 3D view in the web browser of any device on your home network, with nothing to install."
+msgstr "Mostra la vista 3D nel browser web di qualsiasi dispositivo della rete domestica, senza installare nulla."
+
+msgctxt "#32155"
+msgid "The number at the end of the page address. Change it only if another program already uses it."
+msgstr "Il numero alla fine dell'indirizzo della pagina. Modificarlo solo se è già usato da un altro programma."
+
+msgctxt "#32156"
+msgid "Shows the address to type into the browser, and a QR code to scan with a phone or tablet."
+msgstr "Mostra l'indirizzo da digitare nel browser e un codice QR da inquadrare con un telefono o un tablet."
+
+msgctxt "#32161"
+msgid "Choose the remote key that opens the view selector during playback. With a single view in it, the key shows or hides that view directly."
+msgstr "Scegliere il tasto del telecomando che apre il selettore viste durante la riproduzione. Se il selettore contiene una sola vista, il tasto la mostra o la nasconde direttamente."
+
+msgctxt "#32181"
+msgid "Keeps the 3D view shown or hidden from one video to the next. It is always hidden when Kodi starts."
+msgstr "Mantiene la vista 3D visibile o nascosta da un video all'altro. All'avvio di Kodi è sempre nascosta."
+
+msgctxt "#32185"
+msgid "Number and position of the speakers, subwoofers and height speakers, speaker style and height markers."
+msgstr "Numero e posizione dei diffusori, dei subwoofer e dei diffusori in alto, stile dei diffusori e indicatori di altezza."
+
+msgctxt "#32187"
+msgid "Rounds the corners of the 3D view window."
+msgstr "Arrotonda gli angoli della finestra della vista 3D."
+
+msgctxt "#32189"
+msgid "Position, size, background, corners and header of the 3D view, with a live preview."
+msgstr "Posizione, scala, sfondo, angoli e testata della vista 3D, con anteprima in tempo reale."
+
+msgctxt "#32200"
+msgid "Speaker layout"
+msgstr "Disposizione dei diffusori"
+
+msgctxt "#32201"
+msgid "Your setup"
+msgstr "Impianto attuale"
+
+msgctxt "#32202"
+msgid "%d base"
+msgstr "%d di base"
+
+msgctxt "#32203"
+msgid "%d subwoofer"
+msgstr "%d subwoofer"
+
+msgctxt "#32204"
+msgid "%d subwoofers"
+msgstr "%d subwoofer"
+
+msgctxt "#32205"
+msgid "%d height"
+msgstr "%d in alto"
+
+msgctxt "#32206"
+msgid "Base layer"
+msgstr "Strato base"
+
+msgctxt "#32207"
+msgid "Subwoofers"
+msgstr "Subwoofer"
+
+msgctxt "#32208"
+msgid "Height layer"
+msgstr "Strato alto"
+
+msgctxt "#32209"
+msgid "Pair %d"
+msgstr "Coppia %d"
+
+msgctxt "#32210"
+msgid "APPEARANCE"
+msgstr "ASPETTO"
+
+msgctxt "#32212"
+msgid "Markers"
+msgstr "Indicatori"
+
+msgctxt "#32213"
+msgid "Seat"
+msgstr "Seduta"
+
+msgctxt "#32214"
+msgid "Left, right"
+msgstr "Sinistra, destra"
+
+msgctxt "#32215"
+msgid "Left, centre, right"
+msgstr "Sinistra, centro, destra"
+
+msgctxt "#32216"
+msgid "Front L, C, R · Sides"
+msgstr "Anteriori L, C, R · Laterali"
+
+msgctxt "#32217"
+msgid "Front L, C, R · Sides · Rear"
+msgstr "Anteriori L, C, R · Laterali · Posteriori"
+
+msgctxt "#32218"
+msgid "Front L, C, R · Wides · Sides · Rear"
+msgstr "Anteriori L, C, R · Wide · Laterali · Posteriori"
+
+msgctxt "#32219"
+msgid "No subwoofer"
+msgstr "Nessun subwoofer"
+
+msgctxt "#32220"
+msgid "At the front, between the centre and the right"
+msgstr "Davanti, tra il centrale e il destro"
+
+msgctxt "#32221"
+msgid "At the front, on each side of the centre"
+msgstr "Davanti, ai due lati del centrale"
+
+msgctxt "#32222"
+msgid "At the front, on each side of the centre, and at the back"
+msgstr "Davanti, ai due lati del centrale, e dietro"
+
+msgctxt "#32223"
+msgid "At the front and at the back, on each side of the middle"
+msgstr "Davanti e dietro, ai due lati del centro"
+
+msgctxt "#32224"
+msgid "No height speakers"
+msgstr "Nessun diffusore in alto"
+
+msgctxt "#32225"
+msgid "1 pair, set in the row below"
+msgstr "1 coppia, impostata nella riga sotto"
+
+msgctxt "#32226"
+msgid "%d pairs, set in the rows below"
+msgstr "%d coppie, impostate nelle righe sotto"
+
+msgctxt "#32227"
+msgid "Front"
+msgstr "Davanti"
+
+msgctxt "#32228"
+msgid "Middle"
+msgstr "Al centro"
+
+msgctxt "#32229"
+msgid "Rear"
+msgstr "Dietro"
+
+msgctxt "#32230"
+msgid "Top"
+msgstr "Top"
+
+msgctxt "#32231"
+msgid "Height"
+msgstr "Height"
+
+msgctxt "#32232"
+msgid "On the ceiling, in front of you"
+msgstr "A soffitto, davanti alla seduta"
+
+msgctxt "#32233"
+msgid "On the ceiling, above you"
+msgstr "A soffitto, sopra la seduta"
+
+msgctxt "#32234"
+msgid "On the ceiling, behind you"
+msgstr "A soffitto, dietro la seduta"
+
+msgctxt "#32235"
+msgid "Above the front speakers, at the top of the wall"
+msgstr "Sopra i diffusori anteriori, in cima alla parete"
+
+msgctxt "#32236"
+msgid "Above the side speakers, at the top of the wall"
+msgstr "Sopra i diffusori laterali, in cima alla parete"
+
+msgctxt "#32237"
+msgid "Above the rear speakers, at the top of the wall"
+msgstr "Sopra i diffusori posteriori, in cima alla parete"
+
+msgctxt "#32238"
+msgid "Glass for immersive sound, solid for multichannel sound"
+msgstr "Vetro per l'audio immersivo, pieno per l'audio multicanale"
+
+msgctxt "#32239"
+msgid "Glass speakers and subwoofers"
+msgstr "Diffusori e subwoofer in vetro"
+
+msgctxt "#32240"
+msgid "Solid speakers and subwoofers"
+msgstr "Diffusori e subwoofer pieni"
+
+msgctxt "#32241"
+msgid "Shown"
+msgstr "Sì"
+
+msgctxt "#32242"
+msgid "Line and shadow below the height speakers"
+msgstr "Linea e ombra sotto i diffusori in alto"
+
+msgctxt "#32243"
+msgid "Armchair"
+msgstr "Poltrona"
+
+msgctxt "#32244"
+msgid "Sofa"
+msgstr "Divano"
+
+msgctxt "#32245"
+msgid "Listening position"
+msgstr "Punto d'ascolto"
+
+msgctxt "#32246"
+msgid "None"
+msgstr "Nessuna"
+
+msgctxt "#32247"
+msgid "An armchair in the middle"
+msgstr "Una poltrona al centro"
+
+msgctxt "#32248"
+msgid "A three-seat sofa"
+msgstr "Un divano a tre posti"
+
+msgctxt "#32249"
+msgid "A glowing dot on the floor, where you sit"
+msgstr "Un punto luminoso a terra, dove ci si siede"
+
+msgctxt "#32250"
+msgid "Nothing in the middle of the room"
+msgstr "Niente al centro della stanza"
+
+msgctxt "#32251"
+msgid "Base layer"
+msgstr "Strato base"
+
+msgctxt "#32252"
+msgid "Height: on a wall"
+msgstr "Height: a parete"
+
+msgctxt "#32253"
+msgid "Top: on the ceiling"
+msgstr "Top: a soffitto"
+
+msgctxt "#32254"
+msgid "Subwoofer"
+msgstr "Subwoofer"
+
+msgctxt "#32255"
+msgid "Cancel"
+msgstr "Annulla"
+
+msgctxt "#32256"
+msgid "Save"
+msgstr "Salva"
+
+msgctxt "#32257"
+msgid "Aligned Height"
+msgstr "Height allineati"
+
+msgctxt "#32262"
+msgid "At the top of the front wall, in line with the middle Tops"
+msgstr "In cima alla parete frontale, in linea con i Top centrali"
+
+msgctxt "#32263"
+msgid "At the top of the back wall, in line with the middle Tops"
+msgstr "In cima alla parete di fondo, in linea con i Top centrali"
+
+msgctxt "#32264"
+msgid "Centre only"
+msgstr "Solo centrale"
+
+msgctxt "#32265"
+msgid "Front L, R · Sides"
+msgstr "Anteriori L, R · Laterali"
+
+msgctxt "#32266"
+msgid "Front L, C, R · Sides · Rear centre"
+msgstr "Anteriori L, C, R · Laterali · Centrale posteriore"
+
+msgctxt "#32267"
+msgid "Front L, R · Rear"
+msgstr "Anteriori L, R · Posteriori"
+
+msgctxt "#32300"
+msgid "Heatmap appearance"
+msgstr "Aspetto della heatmap"
+
+msgctxt "#32301"
+msgid "Palette"
+msgstr "Palette"
+
+msgctxt "#32302"
+msgid "Number of colours"
+msgstr "Numero di colori"
+
+msgctxt "#32303"
+msgid "Colour %d"
+msgstr "Colore %d"
+
+msgctxt "#32304"
+msgid "Preview"
+msgstr "Anteprima"
+
+msgctxt "#32305"
+msgid "Immersive sound"
+msgstr "Audio immersivo"
+
+msgctxt "#32306"
+msgid "Multichannel sound"
+msgstr "Audio multicanale"
+
+msgctxt "#32307"
+msgid "Green, yellow, orange and red, as on a VU meter"
+msgstr "Verde, giallo, arancio e rosso, come su un VU meter"
+
+msgctxt "#32308"
+msgid "From blue to red, as on a weather map"
+msgstr "Dal blu al rosso, come su una carta meteo"
+
+msgctxt "#32309"
+msgid "Your own colours, from the quietest sound to the loudest"
+msgstr "Colori personali, dal suono più debole al più forte"
+
+msgctxt "#32310"
+msgid "Blended from the quietest sound to the loudest"
+msgstr "Sfumati dal suono più debole al più forte"
+
+msgctxt "#32311"
+msgid "For the quietest sound"
+msgstr "Per il suono più debole"
+
+msgctxt "#32312"
+msgid "For the loudest sound"
+msgstr "Per il suono più forte"
+
+msgctxt "#32313"
+msgid "In between"
+msgstr "Intermedio"
+
+msgctxt "#32314"
+msgid "Style: %s"
+msgstr "Stile: %s"
+
+msgctxt "#32315"
+msgid "Neon"
+msgstr "Neon"
+
+msgctxt "#32316"
+msgid "Cyan, indigo, magenta, then white as the level rises"
+msgstr "Ciano, indaco, magenta, poi bianco al crescere del livello"
+
+msgctxt "#32320"
+msgid "Scene appearance"
+msgstr "Aspetto della scena"
+
+msgctxt "#32321"
+msgid "Colour"
+msgstr "Colore"
+
+msgctxt "#32322"
+msgid "Default"
+msgstr "Standard"
+
+msgctxt "#32323"
+msgid "Sky blue at ear height, orange at the ceiling"
+msgstr "Celeste ad altezza orecchie, arancio a soffitto"
+
+msgctxt "#32324"
+msgid "Your own colours, from ear height to the ceiling"
+msgstr "Colori personali, dall'altezza orecchie al soffitto"
+
+msgctxt "#32325"
+msgid "Blended by height, from ear height to the ceiling"
+msgstr "Sfumati in altezza, dalle orecchie al soffitto"
+
+msgctxt "#32326"
+msgid "One colour at every height"
+msgstr "Un solo colore a tutte le altezze"
+
+msgctxt "#32327"
+msgid "At ear height"
+msgstr "Altezza orecchie"
+
+msgctxt "#32328"
+msgid "At the ceiling"
+msgstr "A soffitto"
+
+msgctxt "#32329"
+msgid "Higher up"
+msgstr "Più in alto"
+
+msgctxt "#32330"
+msgid "At every height"
+msgstr "A tutte le altezze"
+
+msgctxt "#32331"
+msgid "No line below the objects"
+msgstr "Nessuna linea né ombra"
+
+msgctxt "#32332"
+msgid "Line and shadow below moving objects"
+msgstr "Linea e ombra sotto gli oggetti in movimento"
+
+msgctxt "#32333"
+msgid "Line and shadow below every elevated object"
+msgstr "Linea e ombra sotto tutti gli oggetti in alto"
+
+msgctxt "#32334"
+msgid "Quiet"
+msgstr "Debole"
+
+msgctxt "#32335"
+msgid "Loud"
+msgstr "Forte"
+
+msgctxt "#32340"
+msgid "Red"
+msgstr "Rosso"
+
+msgctxt "#32341"
+msgid "Orange"
+msgstr "Arancio"
+
+msgctxt "#32342"
+msgid "Amber"
+msgstr "Ambra"
+
+msgctxt "#32343"
+msgid "Yellow"
+msgstr "Giallo"
+
+msgctxt "#32344"
+msgid "Lime"
+msgstr "Lime"
+
+msgctxt "#32345"
+msgid "Green"
+msgstr "Verde"
+
+msgctxt "#32346"
+msgid "Emerald"
+msgstr "Smeraldo"
+
+msgctxt "#32347"
+msgid "Turquoise"
+msgstr "Turchese"
+
+msgctxt "#32348"
+msgid "Cyan"
+msgstr "Ciano"
+
+msgctxt "#32349"
+msgid "Sky blue"
+msgstr "Celeste"
+
+msgctxt "#32350"
+msgid "Blue"
+msgstr "Blu"
+
+msgctxt "#32351"
+msgid "Indigo"
+msgstr "Indaco"
+
+msgctxt "#32352"
+msgid "Violet"
+msgstr "Viola"
+
+msgctxt "#32353"
+msgid "Magenta"
+msgstr "Magenta"
+
+msgctxt "#32354"
+msgid "Pink"
+msgstr "Rosa"
+
+msgctxt "#32355"
+msgid "White"
+msgstr "Bianco"
+
+msgctxt "#32360"
+msgid "Customise"
+msgstr "Personalizza"
+
+msgctxt "#32361"
+msgid "Objects"
+msgstr "Oggetti"
+
+msgctxt "#32362"
+msgid "Speakers"
+msgstr "Diffusori"
+
+msgctxt "#32363"
+msgid "Room"
+msgstr "Stanza"
+
+msgctxt "#32364"
+msgid "Their colour by height, and the lines below them"
+msgstr "Colore in base all'altezza e linee sotto gli oggetti"
+
+msgctxt "#32365"
+msgid "Their colour by level, and whether they are shown"
+msgstr "Colore in base al livello e visibilità"
+
+msgctxt "#32366"
+msgid "Opacity of the seat and the listener"
+msgstr "Opacità della seduta e dell'ascoltatore"
+
+msgctxt "#32367"
+msgid "Colour"
+msgstr "Colore"
+
+msgctxt "#32368"
+msgid "Dark green, green, yellow, then red as the level rises"
+msgstr "Verde scuro, verde, giallo, poi rosso al crescere del livello"
+
+msgctxt "#32370"
+msgid "With speakers"
+msgstr "Con diffusori"
+
+msgctxt "#32371"
+msgid "Objects only"
+msgstr "Solo oggetti"
+
+msgctxt "#32372"
+msgid "The speakers and subwoofer stay visible with the objects"
+msgstr "I diffusori e il subwoofer restano visibili con gli oggetti"
+
+msgctxt "#32373"
+msgid "Speakers and subwoofer hidden: only the objects remain"
+msgstr "Diffusori e subwoofer nascosti: restano solo gli oggetti"
+
+msgctxt "#32374"
+msgid "To hide it, set the seat to “None”"
+msgstr "Per nasconderla, impostare la seduta su “Nessuna”"
+
+msgctxt "#32376"
+msgid "Moving"
+msgstr "In movimento"
+
+msgctxt "#32377"
+msgid "View, speaker position, seat and picture area"
+msgstr "Vista, posizione dei diffusori, seduta e area immagine"
+
+msgctxt "#32378"
+msgid "A coloured haze that fills the room"
+msgstr "Una nebbia colorata riempie la stanza"
+
+msgctxt "#32379"
+msgid "Each moving sound, with its trail"
+msgstr "Ogni suono in movimento, con la sua scia"
+
+msgctxt "#32380"
+msgid "The floor coloured by what each speaker plays"
+msgstr "Il pavimento colorato dal suono di ogni diffusore"
+
+msgctxt "#32381"
+msgid "Orbs on the floor that grow with the sound"
+msgstr "Sfere a terra che crescono con il suono"
+
+msgctxt "#32382"
+msgid "Animation"
+msgstr "Animazione"
+
+msgctxt "#32383"
+msgid "Corners"
+msgstr "Angoli"
+
+msgctxt "#32384"
+msgid "Rounded"
+msgstr "Tondi"
+
+msgctxt "#32385"
+msgid "Square"
+msgstr "Retti"
+
+msgctxt "#32386"
+msgid "Shown"
+msgstr "Sì"
+
+msgctxt "#32387"
+msgid "Hidden"
+msgstr "No"
+
+msgctxt "#32388"
+msgid "Corner of the picture where the 3D view appears"
+msgstr "Angolo dell'immagine in cui appare la vista 3D"
+
+msgctxt "#32389"
+msgid "Size of the 3D view relative to the picture"
+msgstr "Scala della vista 3D rispetto all'immagine"
+
+msgctxt "#32390"
+msgid "At 0%, the video shows through the 3D view"
+msgstr "Allo 0%, il video è visibile attraverso la vista 3D"
+
+msgctxt "#32391"
+msgid "The window's corners are rounded"
+msgstr "Gli angoli della finestra sono arrotondati"
+
+msgctxt "#32392"
+msgid "The window's corners are square"
+msgstr "Gli angoli della finestra sono retti"
+
+msgctxt "#32393"
+msgid "At the top left of the 3D view"
+msgstr "In alto a sinistra nella vista 3D"
+
+msgctxt "#32394"
+msgid "How many 3D objects are active"
+msgstr "Quanti oggetti 3D sono attivi"
+
+msgctxt "#32395"
+msgid "Preview at actual size"
+msgstr "Anteprima in scala reale"
+
+msgctxt "#32396"
+msgid "Shown"
+msgstr "Sì"
+
+msgctxt "#32397"
+msgid "Hidden"
+msgstr "No"
+
+msgctxt "#32398"
+msgid "The picture's rectangle on the front wall"
+msgstr "Rettangolo immagine sulla parete frontale"
+
+msgctxt "#32399"
+msgid "No rectangle on the front wall"
+msgstr "Nessun rettangolo sulla parete"
+
+msgctxt "#32400"
+msgid "To hide it, choose “Hidden”"
+msgstr "Per nasconderla, scegliere “No”"
+
+msgctxt "#32401"
+msgid "On the floor"
+msgstr "A terra"
+
+msgctxt "#32402"
+msgid "Listening plane"
+msgstr "Piano d'ascolto"
+
+msgctxt "#32403"
+msgid "On stands"
+msgstr "Su stativi"
+
+msgctxt "#32404"
+msgid "Speakers on the floor, below your head: the least precise"
+msgstr "Diffusori a terra, sotto la testa: il meno preciso"
+
+msgctxt "#32405"
+msgid "Floor and speakers at ear height: the most precise"
+msgstr "Pavimento e diffusori ad altezza orecchie: il più preciso"
+
+msgctxt "#32406"
+msgid "Speakers at ear height: precise and lifelike"
+msgstr "Diffusori ad altezza orecchie: preciso e realistico"
+
+msgctxt "#32407"
+msgid "Centred Height"
+msgstr "Height centrati"
+
+msgctxt "#32408"
+msgid "Against the front wall, under the ceiling"
+msgstr "Contro la parete frontale, sotto il soffitto"
+
+msgctxt "#32409"
+msgid "Against the back wall, under the ceiling"
+msgstr "Contro la parete di fondo, sotto il soffitto"
+
+msgctxt "#32410"
+msgid "Room opacity"
+msgstr "Opacità stanza"
+
+msgctxt "#32411"
+msgid "Opacity of the room, up to its outer lines, from 0 to 100%. At 100%, the video no longer shows through it."
+msgstr "Opacità della stanza, fino alle sue linee esterne, da 0 a 100%. Al 100%, il video non traspare più."
+
+msgctxt "#32412"
+msgid "At 100%, the video no longer shows through"
+msgstr "Al 100%, il video non traspare più"
+
+msgctxt "#32413"
+msgid "Position"
+msgstr "Posizione"
+
+msgctxt "#32414"
+msgid "In the walls"
+msgstr "Nelle pareti"
+
+msgctxt "#32415"
+msgid "Against the walls"
+msgstr "Contro le pareti"
+
+msgctxt "#32416"
+msgid "In the room"
+msgstr "Nella stanza"
+
+msgctxt "#32418"
+msgid "In the walls: the walls and ceiling run through the middle of the speakers, and the scene is slightly larger. Against the walls: the speakers sit against the walls, right up to the ceiling. In the room: all the speakers are inside the room, with space above them."
+msgstr "Nelle pareti: le pareti e il soffitto passano per il centro dei diffusori e la scena è leggermente più grande. Contro le pareti: i diffusori sono a ridosso delle pareti, fino al soffitto. Nella stanza: tutti i diffusori sono all'interno della stanza, con spazio libero sopra."
+
+msgctxt "#32419"
+msgid "Walls and ceiling run through the speakers"
+msgstr "Pareti e soffitto passano per i diffusori"
+
+msgctxt "#32420"
+msgid "Speakers against the walls, up to the ceiling"
+msgstr "Diffusori contro le pareti, fino al soffitto"
+
+msgctxt "#32421"
+msgid "Speakers in the room, with space above them"
+msgstr "Diffusori nella stanza, con spazio libero sopra"
+
+msgctxt "#32422"
+msgid "Subwoofer wave"
+msgstr "Onda subwoofer"
+
+msgctxt "#32423"
+msgid "Bass rings on the floor around the subwoofers"
+msgstr "Anelli a terra attorno ai subwoofer, con i bassi"
+
+msgctxt "#32424"
+msgid "The subwoofers light up, with no rings on the floor"
+msgstr "I subwoofer si illuminano, senza anelli a terra"
+
+msgctxt "#32425"
+msgid "Shows or hides the rings on the floor around the subwoofers when the bass plays."
+msgstr "Mostra o nasconde gli anelli a terra attorno ai subwoofer quando suonano i bassi."
+
+msgctxt "#32426"
+msgid "Accent colour"
+msgstr "Colore d'accento"
+
+msgctxt "#32427"
+msgid "The colour of the selection in the settings windows and on the web page."
+msgstr "Il colore della selezione nelle finestre delle impostazioni e nella pagina web."
+
+msgctxt "#32428"
+msgid "Indigo"
+msgstr "Indaco"
+
+msgctxt "#32429"
+msgid "Graphite"
+msgstr "Grafite"
+
+msgctxt "#32430"
+msgid "Burgundy"
+msgstr "Bordeaux"
+
+msgctxt "#32431"
+msgid "Royal blue"
+msgstr "Blu reale"
+
+msgctxt "#32432"
+msgid "Language"
+msgstr "Lingua"
+
+msgctxt "#32434"
+msgid "English"
+msgstr "English"
+
+msgctxt "#32435"
+msgid "Français"
+msgstr "Français"
+
+msgctxt "#32436"
+msgid "%d subwoofers"
+msgstr "%d subwoofer"
+
+msgctxt "#32438"
+msgid "Yes"
+msgstr "Sì"
+
+msgctxt "#32440"
+msgid "For multichannel tracks, beside the logo"
+msgstr "Per le tracce multicanale, accanto al logo"
+
+msgctxt "#32441"
+msgid "Speaker stands"
+msgstr "Stativi dei diffusori"
+
+msgctxt "#32442"
+msgid "A dark grey stand links each speaker to the floor"
+msgstr "Stativo grigio scuro sotto ogni diffusore, fino a terra"
+
+msgctxt "#32443"
+msgid "Speakers with no stand, at head height"
+msgstr "Diffusori senza stativo, ad altezza testa"
+
+msgctxt "#32444"
+msgid "Shows a stand under the speakers at ear height, in the “On stands” room: dark, light or hidden."
+msgstr "Mostra uno stativo sotto i diffusori ad altezza orecchie, nella stanza “Su stativi”: scuro, chiaro o nessuno."
+
+msgctxt "#32445"
+msgid "A light line links each speaker to the floor"
+msgstr "Linea chiara sotto ogni diffusore, fino a terra"
+
+msgctxt "#32446"
+msgid "Dark"
+msgstr "Scuri"
+
+msgctxt "#32447"
+msgid "Light"
+msgstr "Chiari"
+
+msgctxt "#32448"
+msgid "Surrounds"
+msgstr "Surround"
+
+msgctxt "#32449"
+msgid "At the sides"
+msgstr "Ai lati"
+
+msgctxt "#32450"
+msgid "Set back"
+msgstr "Arretrati"
+
+msgctxt "#32451"
+msgid "At 90°, on either side of you"
+msgstr "A 90°, ai lati dell'ascoltatore"
+
+msgctxt "#32452"
+msgid "At 110°, slightly behind you"
+msgstr "A 110°, leggermente più indietro"
+
+msgctxt "#32453"
+msgid "This version of Kodi does not include the audio engine Spatial Vision needs. The 3D view cannot be shown."
+msgstr "Questa versione di Kodi non include il motore audio necessario a Spatial Vision. Impossibile mostrare la vista 3D."
+
+msgctxt "#32454"
+msgid "HDR analysis"
+msgstr "Analisi HDR"
+
+msgctxt "#32455"
+msgid "HDR heatmap"
+msgstr "Heatmap HDR"
+
+msgctxt "#32456"
+msgid "Wide gamut"
+msgstr "Gamut esteso"
+
+msgctxt "#32458"
+msgid "Waveform"
+msgstr "Forma d'onda"
+
+msgctxt "#32459"
+msgid "CIE diagram"
+msgstr "Diagramma CIE"
+
+msgctxt "#32460"
+msgid "Histogram"
+msgstr "Istogramma"
+
+msgctxt "#32461"
+msgid "Brightness over time"
+msgstr "Curva di luminosità"
+
+msgctxt "#32462"
+msgid "RGB parade"
+msgstr "Parade RGB"
+
+msgctxt "#32463"
+msgid "Vectorscope"
+msgstr "Vettorscopio"
+
+msgctxt "#32464"
+msgid "HDR info"
+msgstr "Info HDR"
+
+msgctxt "#32465"
+msgid "View"
+msgstr "Vista"
+
+msgctxt "#32466"
+msgid "Peak"
+msgstr "Picco"
+
+msgctxt "#32467"
+msgid "Average"
+msgstr "Media"
+
+msgctxt "#32468"
+msgid "Minimum"
+msgstr "Minimo"
+
+msgctxt "#32469"
+msgid "Red"
+msgstr "Rosso"
+
+msgctxt "#32470"
+msgid "Green"
+msgstr "Verde"
+
+msgctxt "#32471"
+msgid "Blue"
+msgstr "Blu"
+
+msgctxt "#32472"
+msgid "nits, log scale"
+msgstr "nit, scala log"
+
+msgctxt "#32473"
+msgid "last 60 seconds"
+msgstr "ultimi 60 secondi"
+
+msgctxt "#32475"
+msgid "Stated"
+msgstr "Dichiarato"
+
+msgctxt "#32476"
+msgid "Measured"
+msgstr "Misurato"
+
+msgctxt "#32477"
+msgid "Profile"
+msgstr "Profilo"
+
+msgctxt "#32478"
+msgid "Mastering"
+msgstr "Mastering"
+
+msgctxt "#32479"
+msgid "Active area"
+msgstr "Area attiva"
+
+msgctxt "#32480"
+msgid "%s to %s"
+msgstr "%s - %s"
+
+msgctxt "#32481"
+msgid "Colours"
+msgstr "Colori"
+
+msgctxt "#32483"
+msgid "Outside Rec.709"
+msgstr "Fuori Rec.709"
+
+msgctxt "#32484"
+msgid "Outside P3"
+msgstr "Fuori P3"
+
+msgctxt "#32487"
+msgid "HDR display"
+msgstr "Visualizzazione HDR"
+
+msgctxt "#32492"
+msgid "Analysis appearance"
+msgstr "Aspetto dell'analisi"
+
+msgctxt "#32493"
+msgid "View, layout, position, size, background and tools of the analysis over the video, with a preview."
+msgstr "Vista, layout, posizione, scala, sfondo e strumenti dell'analisi sul video, con un'anteprima."
+
+msgctxt "#32494"
+msgid "Layout"
+msgstr "Layout"
+
+msgctxt "#32495"
+msgid "Inset"
+msgstr "Riquadro"
+
+msgctxt "#32496"
+msgid "Full picture"
+msgstr "Immagine intera"
+
+msgctxt "#32497"
+msgid "Background"
+msgstr "Sfondo finestre"
+
+msgctxt "#32498"
+msgid "Dark grey"
+msgstr "Antracite"
+
+msgctxt "#32499"
+msgid "Black"
+msgstr "Nero"
+
+msgctxt "#32501"
+msgid "HDR analysis: no video is playing."
+msgstr "Analisi HDR: nessun video in corso."
+
+msgctxt "#32502"
+msgid "HDR analysis: stop the video, then play it again."
+msgstr "Analisi HDR: interrompere il video, poi riavviarlo."
+
+msgctxt "#32503"
+msgid "HDR analysis: not available for this video format."
+msgstr "Analisi HDR: formato video non supportato."
+
+msgctxt "#32504"
+msgid "HDR analysis: not for Dolby Vision profile 5."
+msgstr "Analisi HDR: Dolby Vision profilo 5 non supportato."
+
+msgctxt "#32506"
+msgid "HDR analysis: not available on this box."
+msgstr "Analisi HDR: dispositivo non supportato."
+
+msgctxt "#32507"
+msgid "HDR analysis: the picture cannot be read."
+msgstr "Analisi HDR: impossibile leggere l'immagine."
+
+msgctxt "#32509"
+msgid "Brightness of each area, in nits"
+msgstr "Luminosità di ogni zona, in nit"
+
+msgctxt "#32510"
+msgid "Colours beyond Rec.709 and beyond P3"
+msgstr "Colori oltre il Rec.709 e oltre il P3"
+
+msgctxt "#32511"
+msgid "Windows over part of the picture"
+msgstr "Finestre su una parte dell'immagine"
+
+msgctxt "#32512"
+msgid "The colours replace the whole picture"
+msgstr "I colori sostituiscono l'intera immagine"
+
+msgctxt "#32513"
+msgid "Behind the curves and the numbers"
+msgstr "Dietro le curve e i numeri"
+
+msgctxt "#32514"
+msgid "As dark as a video's black bars"
+msgstr "Scuro come le bande nere di un video"
+
+msgctxt "#32516"
+msgid "Brightness from left to right of the picture"
+msgstr "Luminosità da sinistra a destra dell'immagine"
+
+msgctxt "#32517"
+msgid "The colours in the Rec.709, P3 and Rec.2020 gamuts"
+msgstr "I colori nei gamut Rec.709, P3 e Rec.2020"
+
+msgctxt "#32518"
+msgid "How the brightness is spread, from dark to bright"
+msgstr "Distribuzione della luminosità, dallo scuro al chiaro"
+
+msgctxt "#32519"
+msgid "Peak and average over the last minute"
+msgstr "Picco e media dell'ultimo minuto"
+
+msgctxt "#32520"
+msgid "Red, green and blue, side by side"
+msgstr "Rosso, verde e blu, affiancati"
+
+msgctxt "#32521"
+msgid "Hue and saturation of the colours"
+msgstr "Tinta e saturazione dei colori"
+
+msgctxt "#32522"
+msgid "What the video states, beside what is measured"
+msgstr "I dati dichiarati dal video, accanto a quelli misurati"
+
+msgctxt "#32523"
+msgid "Corner where the analysis is shown"
+msgstr "Angolo in cui appare l'analisi"
+
+msgctxt "#32524"
+msgid "Share of the largest size that fits"
+msgstr "Percentuale della dimensione massima"
+
+msgctxt "#32534"
+msgid "Where the 3D objects are shown: adapted to your speakers, or where the mix placed them."
+msgstr "Dove appaiono gli oggetti 3D: adattati ai diffusori oppure dove li ha collocati il mix."
+
+msgctxt "#32535"
+msgid "View"
+msgstr "Vista"
+
+msgctxt "#32536"
+msgid "Front"
+msgstr "Fronte"
+
+msgctxt "#32537"
+msgid "Top"
+msgstr "Alto"
+
+msgctxt "#32538"
+msgid "Side"
+msgstr "Lato"
+
+msgctxt "#32539"
+msgid "At an angle, from the back of the room"
+msgstr "In diagonale, dal fondo della stanza"
+
+msgctxt "#32540"
+msgid "Straight on, from the back of the room"
+msgstr "Frontale, dal fondo della stanza"
+
+msgctxt "#32541"
+msgid "From above, the front of the room at the top"
+msgstr "Dall'alto, con la parete frontale in alto"
+
+msgctxt "#32542"
+msgid "From the side, the front of the room on the right"
+msgstr "Di lato, con la parete frontale a destra"
+
+msgctxt "#32543"
+msgid "Where the room is seen from: at an angle, from the back, from above or from the side."
+msgstr "Da dove è vista la stanza: in diagonale, dal fondo, dall'alto o di lato."
+
+msgctxt "#32544"
+msgid "Against the edge"
+msgstr "Contro il bordo"
+
+msgctxt "#32545"
+msgid "Moves the room closer to the side edge of the picture."
+msgstr "Avvicina la stanza al bordo laterale dell'immagine."
+
+msgctxt "#32546"
+msgid "No"
+msgstr "No"
+
+msgctxt "#32547"
+msgid "The window keeps its margin around the room"
+msgstr "La finestra mantiene il margine attorno alla stanza"
+
+msgctxt "#32548"
+msgid "The room is moved closer to the side edge"
+msgstr "La stanza è accostata al bordo laterale"
+
+msgctxt "#32549"
+msgid "At the top"
+msgstr "In alto"
+
+msgctxt "#32550"
+msgid "On the picture"
+msgstr "Sull'immagine"
+
+msgctxt "#32551"
+msgid "On the room's picture area, behind the objects"
+msgstr "Sull'area immagine della stanza, dietro gli oggetti"
+
+msgctxt "#32552"
+msgid "Shows the logo and the channel layout on the picture area of the front wall, behind the speakers and objects. In the top and side views, they stay at the top of the 3D view."
+msgstr "Mostra il logo e la disposizione dei canali sull'area immagine della parete frontale, dietro i diffusori e gli oggetti. Nelle viste dall'alto e di lato, restano in alto nella vista 3D."
+
+msgctxt "#32553"
+msgid "Grid opacity"
+msgstr "Opacità griglia"
+
+msgctxt "#32554"
+msgid "Opacity of the lines of the room: walls, floor and ceiling, from 0 to 100%."
+msgstr "Opacità delle linee della stanza: pareti, pavimento e soffitto, da 0 a 100%."
+
+msgctxt "#32555"
+msgid "The lines of the walls, floor and ceiling"
+msgstr "Le linee di pareti, pavimento e soffitto"
+
+msgctxt "#32556"
+msgid "Magyar"
+msgstr "Magyar"
+
+msgctxt "#32557"
+msgid "Logo position"
+msgstr "Posizione del logo"
+
+msgctxt "#32558"
+msgid "Silent speakers"
+msgstr "Diffusori inattivi"
+
+msgctxt "#32559"
+msgid "Keeps the speakers and subwoofers visible when they have nothing to play, in grey. With multichannel sound, the height speakers stay hidden."
+msgstr "Mantiene visibili, in grigio, i diffusori e i subwoofer che non riproducono nulla. Con l'audio multicanale, i diffusori in alto restano nascosti."
+
+msgctxt "#32560"
+msgid "Hidden"
+msgstr "No"
+
+msgctxt "#32561"
+msgid "Shown"
+msgstr "Sì"
+
+msgctxt "#32562"
+msgid "Speakers and subwoofers appear only while they play"
+msgstr "Diffusori e subwoofer visibili solo quando suonano"
+
+msgctxt "#32563"
+msgid "Speakers and subwoofers always visible, grey when silent"
+msgstr "Diffusori e subwoofer sempre visibili, in grigio se inattivi"
+
+msgctxt "#32564"
+msgid "max. %s"
+msgstr "max. %s"
+
+msgctxt "#32565"
+msgid "over %s s: %s"
+msgstr "su %s s: %s"
+
+msgctxt "#32566"
+msgid "Converted to"
+msgstr "Convertito in"
+
+msgctxt "#32567"
+msgid "Binaural"
+msgstr "Binaurale"
+
+msgctxt "#32568"
+msgid "Binaural view"
+msgstr "Vista binaurale"
+
+msgctxt "#32570"
+msgid "Channel display"
+msgstr "Resa dei canali"
+
+msgctxt "#32571"
+msgid "Chooses how the view shows the channels of multichannel sound."
+msgstr "Definisce come la vista mostra i canali dell'audio multicanale."
+
+msgctxt "#32572"
+msgid "Aurora"
+msgstr "Aurora"
+
+msgctxt "#32573"
+msgid "Horizon"
+msgstr "Orizzonte"
+
+msgctxt "#32574"
+msgid "Glow"
+msgstr "Bagliori"
+
+msgctxt "#32575"
+msgid "Curtains of light rise in the direction of the sounds"
+msgstr "Cortine di luce si alzano nella direzione dei suoni"
+
+msgctxt "#32576"
+msgid "The circle lights up in the direction of the sounds"
+msgstr "Il cerchio si illumina nella direzione dei suoni"
+
+msgctxt "#32577"
+msgid "The dome glows in the direction of the sounds"
+msgstr "La cupola si illumina nella direzione dei suoni"
+
+msgctxt "#32578"
+msgid "Viewing angle"
+msgstr "Angolazione"
+
+msgctxt "#32579"
+msgid "Chooses where the listener is seen from."
+msgstr "Definisce da dove è visto l'ascoltatore."
+
+msgctxt "#32580"
+msgid "Behind"
+msgstr "Retro"
+
+msgctxt "#32581"
+msgid "Three-quarter"
+msgstr "Tre quarti"
+
+msgctxt "#32582"
+msgid "The listener seen from right behind"
+msgstr "L'ascoltatore visto di spalle"
+
+msgctxt "#32583"
+msgid "The listener seen from behind, slightly to one side"
+msgstr "L'ascoltatore visto di spalle, leggermente di lato"
+
+msgctxt "#32584"
+msgid "Listener opacity"
+msgstr "Opacità ascoltatore"
+
+msgctxt "#32585"
+msgid "Sets the opacity of the listener and the headphones. At 0%, they are hidden."
+msgstr "Regola l'opacità dell'ascoltatore e delle cuffie. Allo 0%, sono nascosti."
+
+msgctxt "#32586"
+msgid "Binaural view appearance"
+msgstr "Aspetto della vista binaurale"
+
+msgctxt "#32587"
+msgid "Channel display and colours, viewing angle, listener and headphones, with a live preview."
+msgstr "Resa e colori dei canali, angolazione, ascoltatore e cuffie, con anteprima in tempo reale."
+
+msgctxt "#32588"
+msgid "Listener and headphones, hidden at 0%"
+msgstr "Ascoltatore e cuffie, nascosti allo 0%"
+
+msgctxt "#32589"
+msgid "Each sound appears where it is heard"
+msgstr "Ogni suono appare dove viene percepito"
+
+msgctxt "#32590"
+msgid "Curve"
+msgstr "Curva"
+
+msgctxt "#32591"
+msgid "L1"
+msgstr "L1"
+
+msgctxt "#32592"
+msgid "Measured, L1 in white"
+msgstr "Misurato, L1 in bianco"
+
+msgctxt "#32593"
+msgid "L1, measured in white"
+msgstr "L1, misurato in bianco"
+
+msgctxt "#32594"
+msgid "The peak and average measured in the picture"
+msgstr "Picco e media misurati nell'immagine"
+
+msgctxt "#32595"
+msgid "The peak and average stated by Dolby Vision"
+msgstr "Picco e media dichiarati dal Dolby Vision"
+
+msgctxt "#32596"
+msgid "Measured in colour, stated by Dolby Vision in white"
+msgstr "Misurato a colori, dichiarato dal Dolby Vision in bianco"
+
+msgctxt "#32597"
+msgid "Stated by Dolby Vision in colour, measured in white"
+msgstr "Dichiarato dal Dolby Vision a colori, misurato in bianco"
+
+msgctxt "#32598"
+msgid "Object size"
+msgstr "Dimensione oggetti"
+
+msgctxt "#32599"
+msgid "When one sound spreads over several objects, they become a single ball inside a globe, which grows and shrinks with the sound."
+msgstr "Quando uno stesso suono si estende su più oggetti, questi diventano un'unica sfera all'interno di un globo, che cresce e si riduce con il suono."
+
+msgctxt "#32600"
+msgid "Fixed"
+msgstr "Fissa"
+
+msgctxt "#32601"
+msgid "Dynamic"
+msgstr "Dinamica"
+
+msgctxt "#32602"
+msgid "Every object keeps the same size"
+msgstr "Stessa dimensione per tutti gli oggetti"
+
+msgctxt "#32603"
+msgid "A globe grows around a sound as it spreads"
+msgstr "Un globo cresce attorno al suono che si estende"
+
+msgctxt "#32604"
+msgid "Tools"
+msgstr "Strumenti"
+
+msgctxt "#32605"
+msgid "View, layout, position, size and style"
+msgstr "Vista, layout, posizione, scala e stile"
+
+msgctxt "#32607"
+msgid "Tools only"
+msgstr "Solo strumenti"
+
+msgctxt "#32608"
+msgid "The tools chosen, beside the video"
+msgstr "Gli strumenti scelti, accanto al video"
+
+msgctxt "#32609"
+msgid "The waveform, until other tools are shown"
+msgstr "La forma d'onda, finché non si sceglie altro"
+
+msgctxt "#32610"
+msgid "Dashboard"
+msgstr "Dashboard"
+
+msgctxt "#32611"
+msgid "Every window, over the whole picture"
+msgstr "Tutte le finestre, sull'intera immagine"
+
+msgctxt "#32612"
+msgid "View selector"
+msgstr "Selettore viste"
+
+msgctxt "#32613"
+msgid "Choose what the shortcut key offers during playback: the 3D view, the heatmaps, the HDR tools or the dashboard, with a preview."
+msgstr "Scegliere cosa propone il tasto rapido durante la riproduzione: la vista 3D, le heatmap, gli strumenti HDR o la dashboard, con un'anteprima."
+
+msgctxt "#32614"
+msgid "Audio heatmap"
+msgstr "Heatmap audio"
+
+msgctxt "#32615"
+msgid "3D view"
+msgstr "Vista 3D"
+
+msgctxt "#32616"
+msgid "Audio"
+msgstr "Audio"
+
+msgctxt "#32617"
+msgid "HDR"
+msgstr "HDR"
+
+msgctxt "#32618"
+msgid "Every sound where it is in the room"
+msgstr "Ogni suono al suo posto nella stanza"
+
+msgctxt "#32619"
+msgid "How loud the sound is, around the room"
+msgstr "Il volume del suono, in tutta la stanza"
+
+msgctxt "#32620"
+msgid "An HDR view with every tool"
+msgstr "Una vista HDR con tutti gli strumenti"
+
+msgctxt "#32621"
+msgid "The key shows or hides this view directly"
+msgstr "Il tasto mostra o nasconde direttamente questa vista"
+
+msgctxt "#32622"
+msgid "Every sound where it is around the head"
+msgstr "Ogni suono al suo posto attorno alla testa"
+
+msgctxt "#32623"
+msgid "How loud the sound is, around the head"
+msgstr "Il volume del suono, attorno alla testa"
+
+msgctxt "#32625"
+msgid "The pictures have rounded corners"
+msgstr "Immagini con angoli arrotondati"
+
+msgctxt "#32626"
+msgid "The pictures have square corners"
+msgstr "Immagini con angoli retti"
+
+msgctxt "#32627"
+msgid "Grid"
+msgstr "Griglia"
+
+msgctxt "#32628"
+msgid "Each window at the place chosen for it"
+msgstr "Ogni finestra nella posizione scelta"
+
+msgctxt "#32629"
+msgid "Top"
+msgstr "In alto"
+
+msgctxt "#32630"
+msgid "Left"
+msgstr "A sinistra"
+
+msgctxt "#32631"
+msgid "Centre"
+msgstr "Al centro"
+
+msgctxt "#32632"
+msgid "Right"
+msgstr "A destra"
+
+msgctxt "#32633"
+msgid "Bottom"
+msgstr "In basso"
+
+msgctxt "#32634"
+msgid "Those of the HDR heatmap"
+msgstr "Quelli della heatmap HDR"
+
+msgctxt "#32635"
+msgid "Those of the wide gamut view"
+msgstr "Quelli del gamut esteso"
+
+msgctxt "#32636"
+msgid "Those shown without a picture"
+msgstr "Quelli mostrati senza immagine"
+
+msgctxt "#32637"
+msgid "Picture"
+msgstr "Immagine"
+
+msgctxt "#32638"
+msgid "The picture and its scale"
+msgstr "L'immagine e la sua scala di colori"
+
+msgctxt "#32639"
+msgid "Arrows: move · OK: confirm"
+msgstr "Frecce: sposta · OK: conferma"
+
+msgctxt "#32640"
+msgid "Press OK to choose its place"
+msgstr "Premere OK per scegliere la posizione"
+
+msgctxt "#32641"
+msgid "At 0%, only the curves and the numbers remain"
+msgstr "Allo 0%, restano solo le curve e i numeri"
+
+msgctxt "#32642"
+msgid "Window edges"
+msgstr "Bordi finestre"
+
+msgctxt "#32643"
+msgid "The line around each window"
+msgstr "La linea attorno a ogni finestra"
+
+msgctxt "#32644"
+msgid "Window names"
+msgstr "Nomi finestre"
+
+msgctxt "#32645"
+msgid "At the top left of each window"
+msgstr "In alto a sinistra in ogni finestra"
+
+msgctxt "#32646"
+msgid "Peak marker"
+msgstr "Punto di picco"
+
+msgctxt "#32647"
+msgid "The square on the brightest point"
+msgstr "Il quadrato sul punto più luminoso"
+
+msgctxt "#32648"
+msgid "With “Full picture” and “Dashboard”"
+msgstr "Con “Immagine intera” e “Dashboard”"
+
+msgctxt "#32649"
+msgid "Model"
+msgstr "Tipo"
+
+msgctxt "#32650"
+msgid "CIE 1931, neutral"
+msgstr "CIE 1931, neutro"
+
+msgctxt "#32651"
+msgid "CIE 1976, neutral"
+msgstr "CIE 1976, neutro"
+
+msgctxt "#32652"
+msgid "CIE 1931"
+msgstr "CIE 1931"
+
+msgctxt "#32653"
+msgid "CIE 1976"
+msgstr "CIE 1976"
+
+msgctxt "#32654"
+msgid "The most common one, neutral background"
+msgstr "Il più diffuso, sfondo neutro"
+
+msgctxt "#32655"
+msgid "Truer to the eye, neutral background"
+msgstr "Più fedele all'occhio, sfondo neutro"
+
+msgctxt "#32656"
+msgid "The most common one, colours in the background"
+msgstr "Il più diffuso, sfondo a colori"
+
+msgctxt "#32657"
+msgid "Truer to the eye, colours in the background"
+msgstr "Più fedele all'occhio, sfondo a colori"
+
+msgctxt "#32658"
+msgid "Green, bright peaks"
+msgstr "Verde, picchi luminosi"
+
+msgctxt "#32659"
+msgid "White, bright peaks"
+msgstr "Bianco, picchi luminosi"
+
+msgctxt "#32660"
+msgid "The same green at every height"
+msgstr "Lo stesso verde a tutte le altezze"
+
+msgctxt "#32661"
+msgid "The highlights shine from 100 nits up, in a lighter green"
+msgstr "Le alte luci brillano da 100 nit in su, in un verde più chiaro"
+
+msgctxt "#32662"
+msgid "The same white at every height"
+msgstr "Lo stesso bianco a tutte le altezze"
+
+msgctxt "#32663"
+msgid "The highlights shine from 100 nits up, in a brighter white"
+msgstr "Le alte luci brillano da 100 nit in su, in un bianco più intenso"
+
+msgctxt "#32664"
+msgid "Info"
+msgstr "Info"
+
+msgctxt "#32665"
+msgid "Playback"
+msgstr "Riproduzione"
+
+msgctxt "#32666"
+msgid "The playback details, below the picture"
+msgstr "Dettagli di riproduzione in basso sull'immagine"
+
+msgctxt "#32667"
+msgid "Playback info"
+msgstr "Info riproduzione"
+
+msgctxt "#32668"
+msgid "Resolution"
+msgstr "Risoluzione"
+
+msgctxt "#32669"
+msgid "Sound"
+msgstr "Audio"
+
+msgctxt "#32670"
+msgid "Video bitrate"
+msgstr "Bitrate video"
+
+msgctxt "#32671"
+msgid "Smooth"
+msgstr "Fluida"
+
+msgctxt "#32672"
+msgid "Paused"
+msgstr "In pausa"
+
+msgctxt "#32673"
+msgid "Uneven"
+msgstr "Irregolare"
+
+msgctxt "#32674"
+msgid "Playing"
+msgstr "In corso"
+
+msgctxt "#32679"
+msgid "%d frame dropped"
+msgstr "%d frame perso"
+
+msgctxt "#32680"
+msgid "%d frames dropped"
+msgstr "%d frame persi"
+
+msgctxt "#32681"
+msgid "avg. %s"
+msgstr "med. %s"
+
+msgctxt "#32682"
+msgid "average %s"
+msgstr "media %s"
+
+msgctxt "#32683"
+msgid "Profile %s"
+msgstr "Profilo %s"
+
+msgctxt "#32684"
+msgid "%s fps"
+msgstr "%s fps"
+
+msgctxt "#32685"
+msgid "%d object"
+msgstr "%d oggetto"
+
+msgctxt "#32686"
+msgid "%d objects"
+msgstr "%d oggetti"
+
+msgctxt "#32687"
+msgid "%d-bit"
+msgstr "%d bit"
+
+msgctxt "#32688"
+msgid "Video"
+msgstr "Video"
+
+msgctxt "#32689"
+msgid "HDMI output"
+msgstr "Uscita HDMI"
+
+msgctxt "#32690"
+msgid "Metadata"
+msgstr "Metadati"
+
+msgctxt "#32691"
+msgid "System"
+msgstr "Sistema"
+
+msgctxt "#32692"
+msgid "Codec"
+msgstr "Codec"
+
+msgctxt "#32693"
+msgid "Decoder"
+msgstr "Decoder"
+
+msgctxt "#32694"
+msgid "hardware"
+msgstr "hardware"
+
+msgctxt "#32695"
+msgid "software"
+msgstr "software"
+
+msgctxt "#32696"
+msgid "Track"
+msgstr "Traccia"
+
+msgctxt "#32697"
+msgid "Aspect ratio"
+msgstr "Proporzioni"
+
+msgctxt "#32698"
+msgid "Black bars"
+msgstr "Bande nere"
+
+msgctxt "#32699"
+msgid "None"
+msgstr "Assenti"
+
+msgctxt "#32700"
+msgid "at the sides"
+msgstr "ai lati"
+
+msgctxt "#32701"
+msgid "L5 detection"
+msgstr "Rileva L5"
+
+msgctxt "#32702"
+msgid "Deinterlacing"
+msgstr "Deinterlaccio"
+
+msgctxt "#32703"
+msgid "Hardware"
+msgstr "Hardware"
+
+msgctxt "#32704"
+msgid "Software"
+msgstr "Software"
+
+msgctxt "#32705"
+msgid "On"
+msgstr "On"
+
+msgctxt "#32706"
+msgid "Off"
+msgstr "Off"
+
+msgctxt "#32707"
+msgid "On"
+msgstr "On"
+
+msgctxt "#32708"
+msgid "Off"
+msgstr "Off"
+
+msgctxt "#32709"
+msgid "Mode"
+msgstr "Modalità"
+
+msgctxt "#32710"
+msgid "%s at %s Hz"
+msgstr "%s a %s Hz"
+
+msgctxt "#32711"
+msgid "Signal"
+msgstr "Segnale"
+
+msgctxt "#32712"
+msgid "RGB"
+msgstr "RGB"
+
+msgctxt "#32713"
+msgid "Transport"
+msgstr "Trasporto"
+
+msgctxt "#32714"
+msgid "Dolby Vision tunnel"
+msgstr "Tunnel Dolby Vision"
+
+msgctxt "#32715"
+msgid "EOTF and gamut"
+msgstr "EOTF e gamut"
+
+msgctxt "#32716"
+msgid "DV standard"
+msgstr "DV standard"
+
+msgctxt "#32717"
+msgid "VP mode"
+msgstr "Modalità VP"
+
+msgctxt "#32718"
+msgid "CM v2.9 → v4.0"
+msgstr "CM v2.9 → v4.0"
+
+msgctxt "#32719"
+msgid "Dolby module"
+msgstr "Modulo Dolby"
+
+msgctxt "#32720"
+msgid "Target luminance"
+msgstr "Luminanza target"
+
+msgctxt "#32721"
+msgid "Not stated"
+msgstr "Non indicata"
+
+msgctxt "#32723"
+msgid "Not stated"
+msgstr "Non indicati"
+
+msgctxt "#32724"
+msgid "Content"
+msgstr "Contenuto"
+
+msgctxt "#32725"
+msgid "Resolution"
+msgstr "Risoluzione"
+
+msgctxt "#32726"
+msgid "Bitrate"
+msgstr "Bitrate"
+
+msgctxt "#32727"
+msgid "Channels"
+msgstr "Canali"
+
+msgctxt "#32728"
+msgid "Output"
+msgstr "Uscita"
+
+msgctxt "#32729"
+msgid "Passthrough"
+msgstr "Passthrough"
+
+msgctxt "#32730"
+msgid "Decoded, PCM"
+msgstr "Decodifica PCM"
+
+msgctxt "#32731"
+msgid "Dialogue"
+msgstr "Dialoghi"
+
+msgctxt "#32732"
+msgid "Dialogue, applied"
+msgstr "Dialoghi, applicato"
+
+msgctxt "#32733"
+msgid "Subtitles"
+msgstr "Sottotitoli"
+
+msgctxt "#32734"
+msgid "Min."
+msgstr "Min."
+
+msgctxt "#32735"
+msgid "Avg."
+msgstr "Med."
+
+msgctxt "#32736"
+msgid "Max."
+msgstr "Max."
+
+msgctxt "#32737"
+msgid "Picture, PQ code"
+msgstr "Immagine, PQ"
+
+msgctxt "#32738"
+msgid "Source"
+msgstr "Sorgente"
+
+msgctxt "#32739"
+msgid "Source, PQ code"
+msgstr "Sorgente, PQ"
+
+msgctxt "#32740"
+msgid "Layers"
+msgstr "Layer"
+
+msgctxt "#32741"
+msgid "level %s"
+msgstr "livello %s"
+
+msgctxt "#32742"
+msgid "Primaries"
+msgstr "Primari"
+
+msgctxt "#32743"
+msgid "Range"
+msgstr "Range"
+
+msgctxt "#32744"
+msgid "Limited"
+msgstr "Limitato"
+
+msgctxt "#32745"
+msgid "Full"
+msgstr "Completo"
+
+msgctxt "#32746"
+msgid "Processor"
+msgstr "Processore"
+
+msgctxt "#32747"
+msgid "Memory"
+msgstr "Memoria"
+
+msgctxt "#32748"
+msgid "Cache"
+msgstr "Cache"
+
+msgctxt "#32749"
+msgid "Video queue"
+msgstr "Coda video"
+
+msgctxt "#32750"
+msgid "Video data"
+msgstr "Dati video"
+
+msgctxt "#32751"
+msgid "Audio queue"
+msgstr "Coda audio"
+
+msgctxt "#32752"
+msgid "Audio data"
+msgstr "Dati audio"
+
+msgctxt "#32753"
+msgid "Frames shown"
+msgstr "Frame mostrati"
+
+msgctxt "#32754"
+msgid "per s"
+msgstr "al s"
+
+msgctxt "#32767"
+msgid "Decoded by Kodi"
+msgstr "Decodifica Kodi"
+
+msgctxt "#32768"
+msgid "Sent on as PCM"
+msgstr "Inviato in PCM"
+
+msgctxt "#32777"
+msgid "Temperature"
+msgstr "Temperatura"
+
+msgctxt "#32778"
+msgid "No video is playing"
+msgstr "Nessun video in corso"
+
+msgctxt "#32781"
+msgid "The listener seen from the front"
+msgstr "L'ascoltatore visto di fronte"
+
+msgctxt "#32782"
+msgid "The listener seen from above"
+msgstr "L'ascoltatore visto dall'alto"
+
+msgctxt "#32783"
+msgid "The listener seen from the side"
+msgstr "L'ascoltatore visto di lato"
+
+msgctxt "#32784"
+msgid "Base layer colours"
+msgstr "Colori dello strato base"
+
+msgctxt "#32785"
+msgid "Height layer colours"
+msgstr "Colori dello strato alto"
+
+msgctxt "#32786"
+msgid "Custom"
+msgstr "Personali"
+
+msgctxt "#32787"
+msgid "Base layer"
+msgstr "Strato base"
+
+msgctxt "#32788"
+msgid "Height layer"
+msgstr "Strato alto"
+
+msgctxt "#32789"
+msgid "Channel display, viewing angle and listener"
+msgstr "Resa dei canali, angolazione e ascoltatore"
+
+msgctxt "#32790"
+msgid "Colour of the channels at ear height"
+msgstr "Colore dei canali ad altezza orecchie"
+
+msgctxt "#32791"
+msgid "Colour of the channels up high"
+msgstr "Colore dei canali in alto"
+
+msgctxt "#32792"
+msgid "The same as the speakers"
+msgstr "Lo stesso dei diffusori"
+
+msgctxt "#32793"
+msgid "Violet, pink, then almost white as the level rises"
+msgstr "Viola, rosa, poi quasi bianco al crescere del livello"
+
+msgctxt "#32794"
+msgid "Bass colours"
+msgstr "Colori dei bassi"
+
+msgctxt "#32795"
+msgid "Headphone colours"
+msgstr "Colori delle cuffie"
+
+msgctxt "#32796"
+msgid "Headphones"
+msgstr "Cuffie"
+
+msgctxt "#32797"
+msgid "Bass"
+msgstr "Bassi"
+
+msgctxt "#32798"
+msgid "The circle around the listener, by bass level"
+msgstr "Il cerchio attorno all'ascoltatore, in base al livello dei bassi"
+
+msgctxt "#32799"
+msgid "Shown or hidden, and colour of its lights"
+msgstr "Visibilità e colore delle luci"
+
+msgctxt "#32800"
+msgid "Lit by the level at each ear"
+msgstr "Illuminate in base al livello a ogni orecchio"
+
+msgctxt "#32801"
+msgid "Only the listener is shown"
+msgstr "Si vede solo l'ascoltatore"
+
+msgctxt "#32802"
+msgid "At every level"
+msgstr "A tutti i livelli"
+
+msgctxt "#32803"
+msgid "One colour at every level"
+msgstr "Un solo colore a tutti i livelli"
+
+msgctxt "#32804"
+msgid "Info opacity"
+msgstr "Opacità info"
+
+msgctxt "#32805"
+msgid "The background of the playback info over the video"
+msgstr "Lo sfondo delle info riproduzione sul video"
+
+msgctxt "#32806"
+msgid "My views"
+msgstr "Le mie viste"
+
+msgctxt "#32830"
+msgid "Levels"
+msgstr "Livelli"
+
+msgctxt "#32831"
+msgid "Static objects"
+msgstr "Oggetti statici"
+
+msgctxt "#32832"
+msgid "Moving objects"
+msgstr "Oggetti dinamici"
+
+msgctxt "#32838"
+msgid "front"
+msgstr "davanti"
+
+msgctxt "#32846"
+msgid "Subwoofers"
+msgstr "Subwoofer"
+
+msgctxt "#32847"
+msgid "Seat and picture area"
+msgstr "Seduta e area immagine"
+
+msgctxt "#32848"
+msgid "Placement"
+msgstr "Collocazione"
+
+msgctxt "#32849"
+msgid "Opacity"
+msgstr "Opacità"
+
+msgctxt "#32850"
+msgid "Windows"
+msgstr "Finestre"
+
+msgctxt "#32851"
+msgid "Kept from one video to the next; always hidden when Kodi starts"
+msgstr "Vista mantenuta da un video all'altro; sempre nascosta all'avvio di Kodi"
+
+msgctxt "#32852"
+msgid "The 3D view for videos played from the Internet, with no second download"
+msgstr "La vista 3D per i video riprodotti da Internet, senza scaricarli due volte"
+
+msgctxt "#32853"
+msgid "The track with 3D objects is used, even when another language is being listened to"
+msgstr "Viene usata la traccia con oggetti 3D, anche se si ascolta un'altra lingua"
+
+msgctxt "#32855"
+msgid "The views in the browser of a tablet, a phone or a computer at home"
+msgstr "Le viste nel browser di un tablet, un telefono o un computer di casa"
+
+msgctxt "#32856"
+msgid "The objects are where the mix places them"
+msgstr "Gli oggetti sono dove li colloca il mix"
+
+msgctxt "#32857"
+msgid "The objects are adapted to your speakers"
+msgstr "Gli oggetti sono adattati ai diffusori"
+
+msgctxt "#32858"
+msgid "The sounds are where the mix places them"
+msgstr "I suoni sono dove li colloca il mix"
+
+msgctxt "#32859"
+msgid "The sounds are adapted to your speakers"
+msgstr "I suoni sono adattati ai diffusori"
+
+msgctxt "#32860"
+msgid "For the windows and the messages; the web page has its own choice"
+msgstr "Per le finestre e i messaggi; la pagina web ha una propria impostazione"
+
+msgctxt "#32861"
+msgid "The colour of what is selected, in the settings and on the web page"
+msgstr "Il colore della selezione, nelle impostazioni e nella pagina web"
+
+msgctxt "#32862"
+msgid "A/V sync"
+msgstr "Sincronia A/V"
+
+msgctxt "#32863"
+msgid "If the 3D view does not match the picture; above 0, it is ahead"
+msgstr "Se la vista 3D non segue l'immagine; sopra 0, è in anticipo"
+
+msgctxt "#32864"
+msgid "At the end of the page's address; change it only if already in use"
+msgstr "Alla fine dell'indirizzo della pagina; da modificare solo se già in uso"
+
+msgctxt "#32865"
+msgid "The remote's key that opens the view selector while a video plays"
+msgstr "Il tasto del telecomando che apre il selettore viste durante un video"
+
+msgctxt "#32867"
+msgid "The address to type in the browser, with a QR code to scan"
+msgstr "L'indirizzo da digitare nel browser, con un codice QR da inquadrare"
+
+msgctxt "#32868"
+msgid "Show"
+msgstr "Mostra"
+
+msgctxt "#32869"
+msgid "Choose"
+msgstr "Scegli"
+
+msgctxt "#32870"
+msgid "On"
+msgstr "On"
+
+msgctxt "#32871"
+msgid "Interface"
+msgstr "Interfaccia"
+
+msgctxt "#32872"
+msgid "Background"
+msgstr "Sfondo"
+
+msgctxt "#32874"
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgctxt "#32875"
+msgid "Change"
+msgstr "Modifica"
+
+msgctxt "#32876"
+msgid "Back"
+msgstr "Indietro"
+
+msgctxt "#32877"
+msgid "Move"
+msgstr "Sposta"
+
+msgctxt "#32878"
+msgid "Menu"
+msgstr "Menu"
+
+msgctxt "#32879"
+msgid "Open the settings"
+msgstr "Apri impostazioni"
+
+msgctxt "#32880"
+msgid "Adjust over the video"
+msgstr "Regola sul video"
+
+msgctxt "#32881"
+msgid "Undo all"
+msgstr "Annulla tutto"
+
+msgctxt "#32882"
+msgid "Other devices"
+msgstr "Altri dispositivi"
+
+msgctxt "#32883"
+msgid "Preview not available on this device"
+msgstr "Anteprima non disponibile qui"
+
+msgctxt "#32884"
+msgid "Listener"
+msgstr "Ascoltatore"
+
+msgctxt "#32885"
+msgid "Read online drives twice"
+msgstr "Doppia lettura online"
+
+msgctxt "#32886"
+msgid "WebDAV, FTP, SFTP, rclone: the file is downloaded twice; for your own server only"
+msgstr "WebDAV, FTP, SFTP, rclone: il file viene scaricato due volte; solo per il proprio server"
+
+msgctxt "#32887"
+msgid "Keep the last choice"
+msgstr "Ricorda l'ultima scelta"
+
+msgctxt "#32888"
+msgid "Accent colour"
+msgstr "Colore d'accento"
+
+msgctxt "#32893"
+msgid "Tabs"
+msgstr "Schede"
+
+msgctxt "#32894"
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgctxt "#32895"
+msgid "All the settings on one page, with a live preview"
+msgstr "Tutto in una pagina, con anteprima in tempo reale"
+
+msgctxt "#32896"
+msgid "The settings at the side of the video, the view changing live beside them"
+msgstr "Le impostazioni a lato del video, con la vista che cambia in tempo reale"
+
+msgctxt "#32897"
+msgid "Prefer immersive track"
+msgstr "Priorità all'immersivo"
+
+msgctxt "#32899"
+msgid "Read drives twice"
+msgstr "Doppia lettura online"
+
+msgctxt "#32900"
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgctxt "#32901"
+msgid "Español"
+msgstr "Español"
+
+msgctxt "#32902"
+msgid "Italiano"
+msgstr "Italiano"
+
+msgctxt "#32903"
+msgid "Rendering"
+msgstr "Resa"
+
+msgctxt "#32904"
+msgid "Real colours"
+msgstr "Colori reali"
+
+msgctxt "#32905"
+msgid "Solid colours"
+msgstr "Colori uniformi"
+
+msgctxt "#32906"
+msgid "Colours beyond Rec.709 as they are, the rest in grey"
+msgstr "I colori oltre il Rec.709 così come sono, il resto in grigio"
+
+msgctxt "#32907"
+msgid "Orange for P3, magenta for Rec.2020"
+msgstr "Arancione per il P3, magenta per il Rec.2020"
+
+msgctxt "#32909"
+msgid "The binaural view is shown while “Binaural rendering for headphones” is on in Kodi's audio settings"
+msgstr "La vista binaurale appare quando «Binaural rendering for headphones» è attivo nelle impostazioni audio di Kodi"

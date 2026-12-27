@@ -1,0 +1,334 @@
+{
+  "versions": [
+    {
+      "version": "1.1.0",
+      "date": "2026-12-27",
+      "notes": [
+        {
+          "section": "general",
+          "en": [
+            "Compatible with LibreELEC",
+            "Languages: German, Spanish, Italian and Hungarian added, with automatic detection"
+          ],
+          "fr": [
+            "Compatibilité avec LibreELEC",
+            "Langues : ajout de l'allemand, de l'espagnol, de l'italien et du hongrois, avec détection automatique"
+          ],
+          "de": [
+            "Kompatibel mit LibreELEC",
+            "Sprachen: Deutsch, Spanisch, Italienisch und Ungarisch hinzugefügt, mit automatischer Erkennung"
+          ],
+          "es": [
+            "Compatible con LibreELEC",
+            "Idiomas: se añaden alemán, español, italiano y húngaro, con detección automática"
+          ],
+          "it": [
+            "Compatibile con LibreELEC",
+            "Lingue: aggiunti tedesco, spagnolo, italiano e ungherese, con rilevamento automatico"
+          ],
+          "hu": [
+            "LibreELEC-kompatibilitás",
+            "Nyelvek: új a német, a spanyol, az olasz és a magyar, automatikus felismeréssel"
+          ]
+        },
+        {
+          "section": "sound",
+          "en": [
+            "Automatic binaural view for headphones, with five viewing angles",
+            "Object size: a globe shows how far each object extends",
+            "Front, top and side views over the video",
+            "Options: speakers shown at rest, objects of the original mix",
+            "Redesigned speaker stands and height lines",
+            "Smoother, better synchronised 3D view, streaming included"
+          ],
+          "fr": [
+            "Vue binaurale automatique pour l'écoute au casque, avec cinq angles de vue",
+            "Taille des objets : un globe représente l'étendue de chaque objet",
+            "Vues de face, de dessus et de côté sur la vidéo",
+            "Options : enceintes au repos visibles, objets du mixage d'origine",
+            "Supports d'enceintes et repères de hauteur redessinés",
+            "Vue 3D plus fluide et mieux synchronisée, y compris en streaming"
+          ],
+          "de": [
+            "Automatische Binauralansicht für Kopfhörer, mit fünf Blickwinkeln",
+            "Objektgröße: Ein Gitterglobus zeigt die Ausdehnung jedes Objekts",
+            "Ansichten von vorne, von oben und von der Seite über dem Video",
+            "Optionen: stille Lautsprecher sichtbar, Objekte des Originalmix",
+            "Lautsprecherständer und Höhenlinien neu gestaltet",
+            "Flüssigere, besser synchronisierte 3D-Ansicht, auch beim Streaming"
+          ],
+          "es": [
+            "Vista binaural automática para auriculares, con cinco puntos de vista",
+            "Tamaño de objetos: un globo representa la extensión de cada objeto",
+            "Vistas frontal, cenital y lateral sobre el vídeo",
+            "Opciones: altavoces inactivos visibles, objetos de la mezcla original",
+            "Soportes de altavoz y líneas de altura rediseñados",
+            "Vista 3D más fluida y mejor sincronizada, también en streaming"
+          ],
+          "it": [
+            "Vista binaurale automatica per l'ascolto in cuffia, con cinque angolazioni",
+            "Dimensione oggetti: un globo rappresenta l'estensione di ogni oggetto",
+            "Viste di fronte, dall'alto e di lato sul video",
+            "Opzioni: diffusori inattivi visibili, oggetti del mix originale",
+            "Stativi dei diffusori e linee di altezza ridisegnati",
+            "Vista 3D più fluida e meglio sincronizzata, anche in streaming"
+          ],
+          "hu": [
+            "Automatikus binaurális nézet fejhallgatóhoz, öt nézőponttal",
+            "Objektumméret: gömb mutatja az egyes objektumok kiterjedését",
+            "Elöl-, felül- és oldalnézet a videón",
+            "Lehetőségek: néma hangfalak megjelenítése, az eredeti keverés objektumai",
+            "Újratervezett hangfalállványok és magasságjelző vonalak",
+            "Folyamatosabb, pontosabban szinkronizált 3D nézet, streaming esetén is"
+          ]
+        },
+        {
+          "section": "picture",
+          "en": [
+            "Real-time HDR analysis: brightness heatmap and wide gamut",
+            "Measuring tools: waveform, RGB parade, vectorscope, histogram, CIE diagram, brightness curve and spot meter",
+            "Available over the video and on the web interface"
+          ],
+          "fr": [
+            "Analyse HDR en temps réel : heatmap de luminosité et couleurs étendues",
+            "Outils de mesure : forme d'onde, parade RVB, vecteurscope, histogramme, diagramme CIE, courbe de luminosité et point de mesure",
+            "Disponible sur la vidéo et sur l'interface web"
+          ],
+          "de": [
+            "HDR-Analyse in Echtzeit: Helligkeits-Heatmap und großer Farbraum",
+            "Messwerkzeuge: Wellenform, RGB-Parade, Vektorskop, Histogramm, CIE-Diagramm, Helligkeitsverlauf und Messpunkt",
+            "Über dem Video und in der Weboberfläche verfügbar"
+          ],
+          "es": [
+            "Análisis HDR en tiempo real: heatmap de brillo y gama amplia",
+            "Herramientas de medición: forma de onda, parade RGB, vectorscopio, histograma, diagrama CIE, curva de brillo y punto de medición",
+            "Disponible sobre el vídeo y en la interfaz web"
+          ],
+          "it": [
+            "Analisi HDR in tempo reale: heatmap della luminosità e gamut esteso",
+            "Strumenti di misura: forma d'onda, parade RGB, vettorscopio, istogramma, diagramma CIE, curva di luminosità e punto di misura",
+            "Disponibile sul video e nell'interfaccia web"
+          ],
+          "hu": [
+            "Valós idejű HDR-elemzés: fényerő-hőtérkép és széles színtér",
+            "Mérőeszközök: hullámforma, RGB-parádé, vektorszkóp, hisztogram, CIE-diagram, fényerőgörbe és mérőpont",
+            "Elérhető a videón és a webes felületen"
+          ]
+        },
+        {
+          "section": "interface",
+          "en": [
+            "View selector: every view available from a single key of the remote",
+            "My views: views created and named on the web interface, shown over the video",
+            "Playback info: full panel over the video and on the web interface",
+            "New settings: full page with a live preview, or side panel over the video"
+          ],
+          "fr": [
+            "Sélecteur de vues : accès à toutes les vues depuis une seule touche de la télécommande",
+            "Mes vues : affichage sur la vidéo des vues créées et nommées sur l'interface web",
+            "Infos de lecture : panneau complet sur la vidéo et sur l'interface web",
+            "Nouveaux réglages : page complète avec aperçu en direct, ou panneau latéral sur la vidéo"
+          ],
+          "de": [
+            "Ansichtsauswahl: alle Ansichten über eine einzige Taste der Fernbedienung",
+            "Meine Ansichten: in der Weboberfläche erstellte und benannte Ansichten über dem Video anzeigen",
+            "Wiedergabeinfos: vollständiges Panel über dem Video und in der Weboberfläche",
+            "Neue Einstellungen: ganze Seite mit Live-Vorschau oder seitliches Panel über dem Video"
+          ],
+          "es": [
+            "Selector de vistas: acceso a todas las vistas con una sola tecla del mando",
+            "Mis vistas: las vistas creadas y nombradas en la interfaz web se muestran sobre el vídeo",
+            "Info de reproducción: panel completo sobre el vídeo y en la interfaz web",
+            "Nuevos ajustes: página completa con vista previa en directo, o panel lateral sobre el vídeo"
+          ],
+          "it": [
+            "Selettore viste: accesso a tutte le viste con un solo tasto del telecomando",
+            "Le mie viste: le viste create e nominate nell'interfaccia web si mostrano sul video",
+            "Info riproduzione: pannello completo sul video e nell'interfaccia web",
+            "Nuove impostazioni: pagina completa con anteprima dal vivo, o pannello laterale sul video"
+          ],
+          "hu": [
+            "Nézetválasztó: minden nézet elérhető a távirányító egyetlen gombjáról",
+            "Saját nézetek: a webes felületen létrehozott és elnevezett nézetek megjelenítése a videón",
+            "Lejátszási infó: teljes panel a videón és a webes felületen",
+            "Új beállítások: teljes oldal élő előnézettel, vagy oldalsó panel a videón"
+          ]
+        },
+        {
+          "section": "web",
+          "en": [
+            "Redesigned interface: sound, picture and playback info in one place",
+            "Custom views, with modules to move and resize",
+            "Playback bar: pause, seek and frame-by-frame stepping",
+            "Room plan: position and height of the objects in real time",
+            "Version history: details of every update, from the version number at the bottom of Settings"
+          ],
+          "fr": [
+            "Interface repensée : son, image et infos de lecture réunis au même endroit",
+            "Vues personnalisées, avec des modules à déplacer et à redimensionner",
+            "Barre de lecture : pause, avance, retour et défilement image par image",
+            "Plan de la pièce : position et hauteur des objets en temps réel",
+            "Historique des versions : mises à jour détaillées, accessibles depuis le numéro de version en bas des Paramètres"
+          ],
+          "de": [
+            "Neu gestaltete Oberfläche: Ton, Bild und Wiedergabeinfos an einem Ort",
+            "Eigene Ansichten mit Modulen, die sich verschieben und in der Größe ändern lassen",
+            "Wiedergabeleiste: Pause, Springen und Einzelbildschritte",
+            "Raumplan: Position und Höhe der Objekte in Echtzeit",
+            "Versionsverlauf: alle Updates im Detail, über die Versionsnummer unten in den Einstellungen"
+          ],
+          "es": [
+            "Interfaz rediseñada: sonido, imagen e info de reproducción en un solo lugar",
+            "Vistas personalizadas, con módulos que se pueden mover y redimensionar",
+            "Barra de control: pausa, avance, retroceso y fotograma a fotograma",
+            "Plano de la sala: posición y altura de los objetos en tiempo real",
+            "Historial de versiones: detalle de las actualizaciones, desde el número de versión al final de Ajustes"
+          ],
+          "it": [
+            "Interfaccia ridisegnata: audio, immagine e info riproduzione in un unico posto",
+            "Viste personalizzate, con moduli da spostare e ridimensionare",
+            "Barra comandi: pausa, salto avanti o indietro e avanzamento per frame",
+            "Pianta della stanza: posizione e altezza degli oggetti in tempo reale",
+            "Cronologia versioni: dettagli degli aggiornamenti, dal numero di versione in fondo alle Impostazioni"
+          ],
+          "hu": [
+            "Újratervezett felület: hang, kép és lejátszási infó egy helyen",
+            "Egyéni nézetek áthelyezhető és átméretezhető modulokkal",
+            "Lejátszósáv: szünet, ugrás és képkockánkénti léptetés",
+            "Szobaalaprajz: az objektumok helye és magassága valós időben",
+            "Verzióelőzmények: a frissítések részletei a Beállítások alján, a verziószámra kattintva"
+          ]
+        },
+        {
+          "section": "fixes",
+          "en": [
+            "The remote's shortcut now works when another add-on, such as PM4K for Plex, shows its own window over the video",
+            "The device stays on while the web interface is in full screen"
+          ],
+          "fr": [
+            "Raccourci de la télécommande pris en compte lorsqu'une autre extension, comme PM4K pour Plex, affiche sa propre fenêtre sur la vidéo",
+            "L'appareil reste allumé lorsque l'interface web est en plein écran"
+          ],
+          "de": [
+            "Die Taste der Fernbedienung funktioniert jetzt auch, wenn ein anderes Add-on wie PM4K für Plex ein eigenes Fenster über dem Video anzeigt",
+            "Das Gerät bleibt eingeschaltet, solange die Weboberfläche im Vollbild ist"
+          ],
+          "es": [
+            "El acceso directo del mando funciona ahora cuando otro add-on, como PM4K para Plex, muestra su propia ventana sobre el vídeo",
+            "El dispositivo permanece encendido mientras la interfaz web está en pantalla completa"
+          ],
+          "it": [
+            "Il tasto del telecomando ora funziona anche quando un altro add-on, come PM4K per Plex, mostra una propria finestra sul video",
+            "Il dispositivo resta acceso quando l'interfaccia web è a schermo intero"
+          ],
+          "hu": [
+            "A távirányító gyorsgombja most akkor is működik, ha egy másik kiegészítő, például a PM4K for Plex, saját ablakot jelenít meg a videón",
+            "Az eszköz bekapcsolva marad, amíg a webes felület teljes képernyőn van"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-19",
+      "notes": [
+        {
+          "section": "general",
+          "en": [
+            "First public version"
+          ],
+          "fr": [
+            "Première version publique"
+          ],
+          "de": [
+            "Erste öffentliche Version"
+          ],
+          "es": [
+            "Primera versión pública"
+          ],
+          "it": [
+            "Prima versione pubblica"
+          ],
+          "hu": [
+            "Első nyilvános verzió"
+          ]
+        },
+        {
+          "section": "sound",
+          "en": [
+            "Real-time 3D scene of spatial audio over the video",
+            "Heatmaps for immersive and multichannel audio",
+            "Speaker layouts from 1.0 to 9.4.6"
+          ],
+          "fr": [
+            "Scène 3D de l'audio spatial en temps réel, superposée à la vidéo",
+            "Heatmaps pour l'audio immersif et multicanal",
+            "Configurations d'enceintes du 1.0 au 9.4.6"
+          ],
+          "de": [
+            "3D-Szene des räumlichen Tons in Echtzeit über dem Video",
+            "Heatmaps für immersiven Ton und Mehrkanalton",
+            "Lautsprecheraufstellungen von 1.0 bis 9.4.6"
+          ],
+          "es": [
+            "Escena 3D del audio espacial en tiempo real, sobre el vídeo",
+            "Heatmaps para audio inmersivo y multicanal",
+            "Disposiciones de altavoces de 1.0 a 9.4.6"
+          ],
+          "it": [
+            "Scena 3D dell'audio spaziale in tempo reale, sul video",
+            "Heatmap per l'audio immersivo e multicanale",
+            "Disposizioni dei diffusori da 1.0 a 9.4.6"
+          ],
+          "hu": [
+            "A térbeli hang valós idejű 3D jelenete a videón",
+            "Hőtérképek immerzív és többcsatornás hanghoz",
+            "Hangfalkiosztások 1.0-tól 9.4.6-ig"
+          ]
+        },
+        {
+          "section": "interface",
+          "en": [
+            "Customisable room, colours and display window"
+          ],
+          "fr": [
+            "Personnalisation de la pièce, des couleurs et de la fenêtre d'affichage"
+          ],
+          "de": [
+            "Raum, Farben und Anzeigefenster anpassbar"
+          ],
+          "es": [
+            "Sala, colores y ventana de visualización personalizables"
+          ],
+          "it": [
+            "Stanza, colori e finestra di visualizzazione personalizzabili"
+          ],
+          "hu": [
+            "Testreszabható szoba, színek és megjelenítési ablak"
+          ]
+        },
+        {
+          "section": "web",
+          "en": [
+            "Accessible from a computer, a tablet or a phone"
+          ],
+          "fr": [
+            "Accès depuis un ordinateur, une tablette ou un téléphone"
+          ],
+          "de": [
+            "Zugriff über Computer, Tablet oder Smartphone"
+          ],
+          "es": [
+            "Acceso desde un ordenador, una tablet o un teléfono"
+          ],
+          "it": [
+            "Accesso da computer, tablet o telefono"
+          ],
+          "hu": [
+            "Elérhető számítógépről, tabletről vagy telefonról"
+          ]
+        }
+      ]
+    }
+  ]
+}

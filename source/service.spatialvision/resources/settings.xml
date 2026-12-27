@@ -1,24 +1,11 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <settings version="1">
   <section id="service.spatialvision">
-    <category id="main" label="32028">
-      <group id="language" label="32432">
-        <setting id="language" type="integer" label="32432" help="32433">
+    <category id="open" label="32894">
+      <group id="open">
+        <setting id="open_page" type="action" label="32879" help="32895">
           <level>0</level>
-          <default>0</default>
-          <constraints>
-            <options>
-              <option label="32434">0</option>
-              <option label="32435">1</option>
-            </options>
-          </constraints>
-          <control type="spinner" format="string"/>
-        </setting>
-      </group>
-      <group id="display" label="32000">
-        <setting id="remote_key" type="action" label="32061" help="32161">
-          <level>0</level>
-          <data>RunScript(service.spatialvision,key,settings)</data>
+          <data>RunScript(service.spatialvision,settings)</data>
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
@@ -26,13 +13,73 @@
             <close>true</close>
           </control>
         </setting>
-        <setting id="remember" type="boolean" label="32081" help="32181">
+        <setting id="open_side" type="action" label="32880" help="32896">
           <level>0</level>
+          <data>RunScript(service.spatialvision,side)</data>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <dependencies>
+            <dependency type="visible" on="property" name="InfoBool">Player.HasVideo</dependency>
+          </dependencies>
+          <control type="button" format="action">
+            <close>true</close>
+          </control>
+        </setting>
+      </group>
+    </category>
+    <category id="main" label="32028">
+      <group id="language" label="32432">
+        <setting id="language" type="integer" label="32432">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32434">0</option>
+              <option label="32435">1</option>
+              <option label="32900">2</option>
+              <option label="32901">3</option>
+              <option label="32902">4</option>
+              <option label="32556">5</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="language_told" type="integer" label="32432">
+          <level>4</level>
+          <default>-1</default>
+          <control type="edit" format="integer"/>
+        </setting>
+      </group>
+      <group id="display" label="32000">
+        <setting id="remote_menu" type="string" label="32612">
+          <level>4</level>
+          <default>scene heat hdr wide tools board playback</default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="own_view" type="string" label="32806">
+          <level>4</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="menu_square" type="boolean" label="32383">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
-        <setting id="accent" type="integer" label="32426" help="32427">
-          <level>0</level>
+        <setting id="remember" type="boolean" label="32081">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="accent" type="integer" label="32426">
+          <level>4</level>
           <default>0</default>
           <constraints>
             <options>
@@ -47,8 +94,8 @@
 
       </group>
       <group id="sync" label="32082">
-        <setting id="offset_ms" type="integer" label="32008" help="32108">
-          <level>0</level>
+        <setting id="offset_ms" type="integer" label="32008">
+          <level>4</level>
           <default>0</default>
           <constraints>
             <minimum>-500</minimum>
@@ -61,13 +108,18 @@
         </setting>
       </group>
       <group id="sound" label="32009">
-        <setting id="streamed" type="boolean" label="32011" help="32111">
-          <level>0</level>
+        <setting id="streamed" type="boolean" label="32011">
+          <level>4</level>
           <default>true</default>
           <control type="toggle"/>
         </setting>
-        <setting id="prefer_truehd" type="boolean" label="32010" help="32110">
-          <level>0</level>
+        <setting id="read_twice" type="boolean" label="32885">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="prefer_truehd" type="boolean" label="32010">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
@@ -75,52 +127,36 @@
     </category>
     <category id="speakers" label="32083">
       <group id="layout" label="32084">
-        <setting id="speaker_layout" type="action" label="32085" help="32185">
-          <level>0</level>
-          <data>RunScript(service.spatialvision,speakers,settings)</data>
-          <constraints>
-            <allowempty>true</allowempty>
-          </constraints>
-          <control type="button" format="action">
-            <close>true</close>
-          </control>
-        </setting>
         <setting id="floor" type="integer" label="32200">
-          <level>0</level>
+          <level>4</level>
           <default>1</default>
-          <visible>false</visible>
           <control type="edit" format="integer"/>
         </setting>
         <setting id="surrounds_behind" type="boolean" label="32448">
-          <level>0</level>
-          <visible>false</visible>
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
         <setting id="subwoofers" type="integer" label="32200">
-          <level>0</level>
+          <level>4</level>
           <default>0</default>
-          <visible>false</visible>
           <control type="edit" format="integer"/>
         </setting>
         <setting id="heights" type="string" label="32200">
-          <level>0</level>
+          <level>4</level>
           <default></default>
-          <visible>false</visible>
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
           <control type="edit" format="string"/>
         </setting>
         <setting id="seat" type="integer" label="32200">
-          <level>0</level>
+          <level>4</level>
           <default>0</default>
-          <visible>false</visible>
           <control type="edit" format="integer"/>
         </setting>
-        <setting id="cubes" type="integer" label="32012" help="32112">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="cubes" type="integer" label="32012">
+          <level>4</level>
           <default>2</default>
           <constraints>
             <options>
@@ -131,35 +167,113 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
-        <setting id="speaker_lines" type="boolean" label="32016" help="32116">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="speaker_lines" type="boolean" label="32016">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
-        <setting id="sub_wave" type="boolean" label="32422" help="32425">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="sub_wave" type="boolean" label="32422">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
       </group>
     </category>
-    <category id="appearance" label="32029">
-      <group id="scene" label="32031">
-        <setting id="scene_look" type="action" label="32017" help="32117">
-          <level>0</level>
-          <data>RunScript(service.spatialvision,scene,settings)</data>
+    <category id="binaural" label="32567">
+      <group id="binaural" label="32567">
+        <setting id="binaural" type="boolean" label="32568">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="binaural_look" type="integer" label="32570">
+          <level>4</level>
+          <default>1</default>
+          <constraints>
+            <options>
+
+              <option label="32573">1</option>
+              <option label="32574">2</option>
+              <option label="32572">0</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="binaural_base_colours" type="string" label="32784">
+          <level>4</level>
+          <default></default>
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
-          <control type="button" format="action">
-            <close>true</close>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="binaural_height_colours" type="string" label="32785">
+          <level>4</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="binaural_bass_colours" type="string" label="32794">
+          <level>4</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="binaural_headphones" type="boolean" label="32796">
+          <level>4</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="binaural_headphone_colours" type="string" label="32795">
+          <level>4</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="binaural_view" type="integer" label="32578">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32580">0</option>
+              <option label="32581">1</option>
+              <option label="32536">2</option>
+              <option label="32537">3</option>
+              <option label="32538">4</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="binaural_listener" type="integer" label="32584">
+          <level>4</level>
+          <default>100</default>
+          <constraints>
+            <minimum>0</minimum>
+            <step>5</step>
+            <maximum>100</maximum>
+          </constraints>
+          <control type="slider" format="integer">
+            <formatlabel>14047</formatlabel>
+            <popup>false</popup>
           </control>
         </setting>
-        <setting id="room" type="integer" label="32021" help="32121">
-          <level>0</level>
-          <visible>false</visible>
+      </group>
+    </category>
+    <category id="appearance" label="32029">
+      <group id="scene" label="32031">
+        <setting id="objects_original" type="boolean" label="32041">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="room" type="integer" label="32021">
+          <level>4</level>
           <default>2</default>
           <constraints>
             <options>
@@ -170,9 +284,21 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
-        <setting id="room_frame" type="integer" label="32413" help="32418">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="room_view" type="integer" label="32535">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32322">0</option>
+              <option label="32536">1</option>
+              <option label="32537">2</option>
+              <option label="32538">3</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="room_frame" type="integer" label="32413">
+          <level>4</level>
           <default>0</default>
           <constraints>
             <options>
@@ -183,9 +309,8 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
-        <setting id="speaker_stands" type="integer" label="32441" help="32444">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="speaker_stands" type="integer" label="32441">
+          <level>4</level>
           <default>0</default>
           <constraints>
             <options>
@@ -197,17 +322,15 @@
           <control type="spinner" format="string"/>
         </setting>
         <setting id="ball_colours" type="string" label="32200">
-          <level>0</level>
+          <level>4</level>
           <default></default>
-          <visible>false</visible>
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
           <control type="edit" format="string"/>
         </setting>
-        <setting id="object_marks" type="integer" label="32036" help="32136">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="object_marks" type="integer" label="32036">
+          <level>4</level>
           <default>2</default>
           <constraints>
             <options>
@@ -218,24 +341,31 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
+        <setting id="object_sizes" type="boolean" label="32598">
+          <level>4</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
         <setting id="speaker_colours" type="string" label="32200">
-          <level>0</level>
+          <level>4</level>
           <default></default>
-          <visible>false</visible>
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
           <control type="edit" format="string"/>
         </setting>
-        <setting id="only_objects" type="boolean" label="32032" help="32132">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="speakers_always" type="boolean" label="32558">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
-        <setting id="seat_opacity" type="integer" label="32027" help="32127">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="only_objects" type="boolean" label="32032">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="seat_opacity" type="integer" label="32027">
+          <level>4</level>
           <default>80</default>
           <constraints>
             <minimum>1</minimum>
@@ -247,15 +377,13 @@
             <popup>false</popup>
           </control>
         </setting>
-        <setting id="screen" type="boolean" label="32019" help="32119">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="screen" type="boolean" label="32019">
+          <level>4</level>
           <default>true</default>
           <control type="toggle"/>
         </setting>
-        <setting id="screen_opacity" type="integer" label="32020" help="32120">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="screen_opacity" type="integer" label="32020">
+          <level>4</level>
           <default>50</default>
           <constraints>
             <minimum>1</minimum>
@@ -269,19 +397,8 @@
         </setting>
       </group>
       <group id="window" label="32030">
-        <setting id="window_look" type="action" label="32089" help="32189">
-          <level>0</level>
-          <data>RunScript(service.spatialvision,window,settings)</data>
-          <constraints>
-            <allowempty>true</allowempty>
-          </constraints>
-          <control type="button" format="action">
-            <close>true</close>
-          </control>
-        </setting>
-        <setting id="corner" type="integer" label="32002" help="32102">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="corner" type="integer" label="32002">
+          <level>4</level>
           <default>0</default>
           <constraints>
             <options>
@@ -293,9 +410,8 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
-        <setting id="size" type="integer" label="32007" help="32107">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="size" type="integer" label="32007">
+          <level>4</level>
           <default>100</default>
           <constraints>
             <minimum>60</minimum>
@@ -308,9 +424,13 @@
             <popup>false</popup>
           </control>
         </setting>
-        <setting id="opacity" type="integer" label="32023" help="32123">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="room_edge" type="boolean" label="32544">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="opacity" type="integer" label="32023">
+          <level>4</level>
           <default>0</default>
           <constraints>
             <minimum>0</minimum>
@@ -322,9 +442,8 @@
             <popup>false</popup>
           </control>
         </setting>
-        <setting id="room_opacity" type="integer" label="32410" help="32411">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="room_opacity" type="integer" label="32410">
+          <level>4</level>
           <default>100</default>
           <constraints>
             <minimum>0</minimum>
@@ -336,27 +455,54 @@
             <popup>false</popup>
           </control>
         </setting>
-        <setting id="rounded" type="boolean" label="32087" help="32187">
-          <level>0</level>
-          <visible>false</visible>
-          <default>true</default>
-          <control type="toggle"/>
+        <setting id="grid_opacity" type="integer" label="32553">
+          <level>4</level>
+          <default>100</default>
+          <constraints>
+            <minimum>0</minimum>
+            <step>5</step>
+            <maximum>100</maximum>
+          </constraints>
+          <control type="slider" format="integer">
+            <formatlabel>14047</formatlabel>
+            <popup>false</popup>
+          </control>
         </setting>
-        <setting id="logo" type="boolean" label="32046" help="32146">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="infos_opacity" type="integer" label="32804">
+          <level>4</level>
+          <default>90</default>
+          <constraints>
+            <minimum>0</minimum>
+            <step>5</step>
+            <maximum>100</maximum>
+          </constraints>
+          <control type="slider" format="integer">
+            <formatlabel>14047</formatlabel>
+            <popup>false</popup>
+          </control>
+        </setting>
+        <setting id="rounded" type="boolean" label="32087">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
-        <setting id="channels" type="boolean" label="32048" help="32148">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="logo" type="boolean" label="32046">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
-        <setting id="count" type="boolean" label="32047" help="32147">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="logo_inside" type="boolean" label="32046">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="channels" type="boolean" label="32048">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="count" type="boolean" label="32047">
+          <level>4</level>
           <default>true</default>
           <control type="toggle"/>
         </setting>
@@ -364,14 +510,13 @@
     </category>
     <category id="heat" label="32037">
       <group id="heat" label="32037">
-        <setting id="heatmap" type="boolean" label="32038" help="32138">
-          <level>0</level>
+        <setting id="heatmap" type="boolean" label="32038">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
-        <setting id="heat_objects" type="integer" label="32033" help="32133">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="heat_objects" type="integer" label="32033">
+          <level>4</level>
           <default>0</default>
           <constraints>
             <options>
@@ -381,9 +526,8 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
-        <setting id="heat_flat" type="integer" label="32039" help="32139">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="heat_flat" type="integer" label="32039">
+          <level>4</level>
           <default>0</default>
           <constraints>
             <options>
@@ -393,26 +537,8 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
-        <setting id="heat_palette" type="action" label="32043" help="32143">
-          <level>0</level>
-          <data>RunScript(service.spatialvision,palette,settings)</data>
-          <constraints>
-            <allowempty>true</allowempty>
-          </constraints>
-          <dependencies>
-            <dependency type="enable">
-              <and>
-                <condition setting="heatmap" operator="is">true</condition>
-              </and>
-            </dependency>
-          </dependencies>
-          <control type="button" format="action">
-            <close>true</close>
-          </control>
-        </setting>
-        <setting id="heat_colours" type="integer" label="32043" help="32143">
-          <level>0</level>
-          <visible>false</visible>
+        <setting id="heat_colours" type="integer" label="32043">
+          <level>4</level>
           <default>1</default>
           <constraints>
             <options>
@@ -425,37 +551,29 @@
           <control type="spinner" format="string"/>
         </setting>
         <setting id="heat_custom" type="string" label="32200">
-          <level>0</level>
+          <level>4</level>
           <default></default>
-          <visible>false</visible>
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
           <control type="edit" format="string"/>
         </setting>
-        <setting id="heat_original" type="boolean" label="32041" help="32141">
-          <level>0</level>
+        <setting id="heat_original" type="boolean" label="32041">
+          <level>4</level>
           <default>false</default>
-          <dependencies>
-            <dependency type="enable">
-              <and>
-                <condition setting="heatmap" operator="is">true</condition>
-              </and>
-            </dependency>
-          </dependencies>
           <control type="toggle"/>
         </setting>
       </group>
     </category>
     <category id="devices" label="32052">
       <group id="web" label="32053">
-        <setting id="web" type="boolean" label="32054" help="32154">
-          <level>0</level>
+        <setting id="web" type="boolean" label="32054">
+          <level>4</level>
           <default>false</default>
           <control type="toggle"/>
         </setting>
-        <setting id="web_port" type="integer" label="32055" help="32155">
-          <level>0</level>
+        <setting id="web_port" type="integer" label="32055">
+          <level>4</level>
           <default>8765</default>
           <constraints>
             <minimum>1024</minimum>
@@ -472,22 +590,178 @@
             <heading>32055</heading>
           </control>
         </setting>
-        <setting id="web_address" type="action" label="32056" help="32156">
-          <level>0</level>
-          <data>RunScript(service.spatialvision,address,settings)</data>
+      </group>
+    </category>
+    <category id="picture_display" label="32487">
+      <group id="picture_display" label="32487">
+        <setting id="picture_view" type="integer" label="32465">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32455">0</option>
+              <option label="32456">1</option>
+              <option label="32607">2</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="board_view" type="integer" label="32610">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32455">0</option>
+              <option label="32456">1</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="picture_display" type="integer" label="32494">
+          <level>4</level>
+          <default>1</default>
+          <constraints>
+            <options>
+              <option label="32495">0</option>
+              <option label="32496">1</option>
+              <option label="32610">2</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="picture_corner" type="integer" label="32002">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32003">0</option>
+              <option label="32004">1</option>
+              <option label="32005">2</option>
+              <option label="32006">3</option>
+              <option label="32627">4</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="picture_size" type="integer" label="32007">
+          <level>4</level>
+          <default>60</default>
+          <constraints>
+            <minimum>30</minimum>
+            <step>10</step>
+            <maximum>100</maximum>
+          </constraints>
+          <control type="slider" format="integer">
+            <formatlabel>14047</formatlabel>
+            <popup>false</popup>
+          </control>
+        </setting>
+        <setting id="picture_black" type="boolean" label="32497">
+          <level>4</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="picture_opacity" type="integer" label="32023">
+          <level>4</level>
+          <default>100</default>
+          <constraints>
+            <minimum>0</minimum>
+            <step>10</step>
+            <maximum>100</maximum>
+          </constraints>
+          <control type="slider" format="integer">
+            <formatlabel>14047</formatlabel>
+            <popup>false</popup>
+          </control>
+        </setting>
+        <setting id="picture_edges" type="boolean" label="32642">
+          <level>4</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="picture_names" type="boolean" label="32644">
+          <level>4</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="picture_peak" type="boolean" label="32646">
+          <level>4</level>
+          <default>true</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="picture_tools" type="string" label="32604">
+          <level>4</level>
+          <default></default>
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
-          <dependencies>
-            <dependency type="enable">
-              <and>
-                <condition setting="web" operator="is">true</condition>
-              </and>
-            </dependency>
-          </dependencies>
-          <control type="button" format="action">
-            <close>true</close>
-          </control>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="picture_tools_wide" type="string" label="32604">
+          <level>4</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="picture_tools_alone" type="string" label="32604">
+          <level>4</level>
+          <default>wave time</default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="picture_curve" type="integer" label="32590">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32476">0</option>
+              <option label="32591">1</option>
+              <option label="32592">2</option>
+              <option label="32593">3</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="picture_cie" type="integer" label="32649">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32650">0</option>
+              <option label="32651">1</option>
+              <option label="32652">2</option>
+              <option label="32653">3</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="picture_wide" type="integer" label="32903">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32904">0</option>
+              <option label="32905">1</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
+        </setting>
+        <setting id="picture_wave" type="integer" label="32321">
+          <level>4</level>
+          <default>0</default>
+          <constraints>
+            <options>
+              <option label="32658">0</option>
+              <option label="32659">1</option>
+              <option label="32345">2</option>
+              <option label="32355">3</option>
+            </options>
+          </constraints>
+          <control type="spinner" format="string"/>
         </setting>
       </group>
     </category>

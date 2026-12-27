@@ -4,9 +4,12 @@
 
 ## Spatial Vision
 
-A real-time 3D scene of the sound: where each sound object is, and how loud, while your video plays. It can also be opened in a web browser, on a tablet, a phone or a computer of your network.
+Spatial audio and HDR analysis tools for Kodi. While your video plays, a real-time 3D scene shows where each sound is and how loud, and the HDR picture is measured: brightness, colours and more. Everything can also be opened in a web browser, on a tablet, a phone or a computer of your network.
 
-**Requires** CoreELEC, in a version that includes a spatial audio engine: the [p3i T5 build](https://github.com/pannal/CoreELEC) or later.
+**Requires** a system with a spatial audio engine:
+
+- **CoreELEC**: the [p3i T5 build](https://github.com/pannal/CoreELEC) or later.
+- **LibreELEC**: the [Omniphony engine for LibreELEC x86_64 by frodo19](https://github.com/frodo19/omniphony-libreelec).
 
 ### Immersive 3D audio
 
@@ -14,11 +17,23 @@ An immersive 3D audio scene: the sound objects move around and above the listene
 
 ![Spatial Vision: an immersive 3D audio scene, 7.1.4](pictures/spatial-vision-3d-scene.gif)
 
-### 2D multichannel audio
+### Binaural view
 
-A 2D multichannel audio scene: the heatmap shows on the floor where the sound is loud.
+A 3D scene designed for headphones: the sounds are placed around the listener's head. It appears by itself when binaural rendering for headphones is on in Kodi.
 
-![Spatial Vision: a 2D multichannel audio scene, 7.1](pictures/spatial-vision-heatmap.gif)
+![Spatial Vision: the binaural view](pictures/spatial-vision-binaural-3d-view.gif)
+
+### HDR heatmap
+
+The brightness of the HDR picture in real time, in nits, with its peak and its average. Wide gamut and measuring tools are also included: waveform, RGB parade, vectorscope, histogram, CIE diagram and brightness curve.
+
+![Spatial Vision: the HDR heatmap](pictures/spatial-vision-hdr-heatmap.gif)
+
+### Web interface
+
+Sound, picture and playback info in one place, with views of your own: choose the modules, move and resize them.
+
+![Spatial Vision: the HDR dashboard in the web interface](pictures/spatial-vision-web-dashboard.gif)
 
 ## Install
 
@@ -28,6 +43,19 @@ A 2D multichannel audio scene: the heatmap shows on the floor where the sound is
 4. Open **Install from repository › Nestya Repository › Services › Spatial Vision** and install it.
 
 Updates then arrive by themselves.
+
+### LibreELEC (x86_64)
+
+LibreELEC has no spatial audio engine of its own. The one by frodo19 (Omniphony, the Dolby and DTS decoder bridges and omniphony-helper) is here: [omniphony-libreelec v0.7.0](https://github.com/frodo19/omniphony-libreelec/releases/tag/v0.7.0)
+
+1. Download `omniphony-x86_64-libreelec.tar.gz` and copy it to `/storage` on the device.
+2. Run `cd /storage && tar xzf omniphony-x86_64-libreelec.tar.gz`
+3. Run `ls -l /storage/omniphony/omniphony-helper`: it should print one line.
+4. Install Spatial Vision as above, then restart Kodi.
+
+## Contributors
+
+- [frodo19](https://github.com/frodo19): LibreELEC support
 
 ## Source code
 

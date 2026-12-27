@@ -18,3 +18,6 @@ logo_dts_hd_hra.png: the top of logo_dts_hd_ma.png over the words "High Resoluti
   Roboto Condensed (Google Fonts, SIL Open Font License 1.1), as no official logo of it could be found.
 logo_auro_3d.png: the official Auro-3D logo, from the header of auro-3d.com, made white. AURO-3D and its
   symbol are registered trademarks of Goer Dynamics BV.
+
+picture.bin: the letters of the picture analysis's windows, drawn from Lato (Google Fonts, SIL Open Font License
+  1.1). picture_sample.bin and film.png: a made-up picture, not from any film.

@@ -1,14 +1,26 @@
-"""Show or hide the room; bind RunAddon(service.spatialvision) to a remote key.
+"""Over a video, open the shortcut's menu, or show or hide its only view: bind RunAddon(service.spatialvision) to a remote key.
+Without a video, open the settings.
 
+RunScript(service.spatialvision,settings) opens them on one large page (resources/lib/settingspage.py), and
+RunScript(service.spatialvision,side) on a panel at the side of the video (settingsside.py).
 RunScript(service.spatialvision,address) shows the web page's address instead, as the settings do;
 RunScript(service.spatialvision,key) lets the key that shows or hides the room be chosen;
+RunScript(service.spatialvision,menu) lets what that key offers be chosen (resources/lib/menuwindow.py);
 RunScript(service.spatialvision,speakers) opens the speaker layout window (resources/lib/layoutwindow.py);
-RunScript(service.spatialvision,window), (...,scene) and (...,palette) open the appearance windows (colourwindow.py).
+RunScript(service.spatialvision,window), (...,scene), (...,palette) and (...,binaural) open the appearance windows
+(colourwindow.py).
+RunScript(service.spatialvision,picture) shows or hides the picture's analysis (resources/lib/picture.py), for a remote
+key of its own; (...,picturelook) opens its window (picturewindow.py).
 A last ",settings", as the settings' buttons have it, opens the settings again after (backtosettings.py).
 """
 
 import os
 import sys
+
+# Kodi's scripts share one Python, where one at work lets another wait 5 ms, at each call to Kodi: a window has
+# hundreds of them. While one of ours is open they give way ten times as soon.
+USUAL, SOON = 0.005, 0.0005
+sys.setswitchinterval(SOON)
 
 import xbmc
 import xbmcaddon
@@ -54,6 +66,7 @@ def address():
     port = ADDON.getSettingInt("web_port")
     link = "http://%s:%d/" % (here, port)
     import qr
+    import skinfile
 
     folder = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
     os.makedirs(folder, exist_ok=True)
@@ -64,34 +77,68 @@ def address():
             file.write(qr.png(link))
     window = _Address(link.rstrip("/"), picture, (words(32057), words(32058)))
     window.doModal()
-    del window
+    skinfile.keep(window)
 
 
 ASKED = sys.argv[1:]
 FROM_SETTINGS = ASKED[1:] == ["settings"]  # a settings' button: they are opened again after
 if FROM_SETTINGS:
     ASKED = ASKED[:1]
-if ASKED in (["key"], ["speakers"], ["window"], ["scene"], ["palette"]) or FROM_SETTINGS:
+if ASKED in ([], ["settings"], ["side"], ["key"], ["menu"], ["speakers"], ["window"], ["scene"], ["palette"], ["binaural"], ["picture"], ["picturelook"]) or FROM_SETTINGS:
     sys.path.insert(0, os.path.join(ADDON.getAddonInfo("path"), "resources", "lib"))
 try:
     if ASKED == ["address"]:
         address()
+    elif ASKED == ["settings"] or not ASKED and not xbmc.getCondVisibility("Player.HasVideo"):
+        import settingspage
+
+        settingspage.run(ADDON)
+    elif ASKED == ["side"]:
+        import settingsside
+
+        settingsside.run(ADDON)
     elif ASKED == ["key"]:
         import remotekey
 
         remotekey.run(ADDON)
+    elif ASKED == ["menu"]:
+        import menuwindow
+
+        menuwindow.run(ADDON)
+    elif ASKED == ["picturelook"]:
+        import picturewindow
+
+        picturewindow.run(ADDON)
+    elif ASKED == ["picture"]:
+        import quickmenu
+
+        if not quickmenu.away():  # over the shortcut's menu, it only closes that
+            xbmc.executebuiltin("NotifyAll(service.spatialvision,picture)")
     elif ASKED == ["speakers"]:
         import layoutwindow
 
         layoutwindow.run(ADDON)
-    elif ASKED in (["window"], ["scene"], ["palette"]):
+    elif ASKED in (["window"], ["scene"], ["palette"], ["binaural"]):
         import colourwindow
 
         colourwindow.run(ADDON, ASKED[0])
     elif not FROM_SETTINGS:
-        xbmc.executebuiltin("NotifyAll(service.spatialvision,toggle)")
-finally:
-    if FROM_SETTINGS:
-        import backtosettings
+        import quickmenu
 
-        backtosettings.reopen(ADDON, ASKED[0])
+        chosen = quickmenu.run(os.path.join(ADDON.getAddonInfo("path"), "resources", "media"))
+        if not chosen:
+            xbmc.executebuiltin("NotifyAll(service.spatialvision,toggle)")
+        elif chosen is not True:  # its settings
+            import settingsside
+
+            settingsside.run(ADDON, settingsside.tab_of(chosen, ADDON.getSettingBool("binaural")))
+finally:
+    try:
+        if FROM_SETTINGS:
+            import backtosettings
+
+            backtosettings.reopen(ADDON, ASKED[0])
+    finally:
+        sys.setswitchinterval(USUAL)
+        if "skinfile" in sys.modules:
+            sys.modules["skinfile"].leave()  # the window closed is freed only now

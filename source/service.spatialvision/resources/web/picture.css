@@ -1,0 +1,126 @@
+/* The part "hdr" of the page (picture.js): its modules, each in a .hdr of its own, and its settings, .hdr-set. Nothing here is for anything else. */
+
+/* A module: laid out in the mock-up's own pixels, --u one of them, as large as its host has room for; --hair the thinnest line in it. */
+.hdr {
+  --ground: #0e1014; --edge: #343944; --ink: #eceff4; --soft: #a9b0bd; --u: 1px; --hair: 1px;
+  position: relative; font-size: calc(20 * var(--u)); line-height: 1.25; text-align: left; color: var(--ink);
+}
+html.black-room .hdr { --ground: #000; } /* the page's « Fond noir » */
+.hdr *, .hdr-set * { box-sizing: border-box; }
+.hdr button { font-family: inherit; font-weight: inherit; }
+.hdr .box { position: absolute; background: var(--ground); border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; color: var(--ink); }
+.hdr .box[hidden], .hdr .picks[hidden] { display: none; }
+.hdr .top { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: baseline; gap: calc(16 * var(--u)); height: calc(45 * var(--u)); padding: calc(9 * var(--u)) calc(14 * var(--u)) calc(7 * var(--u)); white-space: nowrap; }
+.hdr b { font-weight: 600; font-size: calc(20 * var(--u)); }
+.hdr .title { overflow: hidden; margin: calc(-9 * var(--u)) calc(-14 * var(--u)); padding: calc(9 * var(--u)) calc(14 * var(--u)); }
+.hdr .title i { font-style: normal; font-size: calc(16 * var(--u)); color: var(--soft); margin-left: calc(14 * var(--u)); font-variant-numeric: tabular-nums; }
+.hdr .plays { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: calc(11 * var(--u)); height: 100%; overflow: hidden; pointer-events: none; }
+.hdr .plays[hidden] { display: none; }
+.hdr .plays b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hdr .plays em { flex: none; font-style: normal; font-weight: 600; font-size: calc(15 * var(--u)); line-height: 1.5; color: var(--soft); border: var(--hair) solid var(--edge); border-radius: calc(5 * var(--u)); padding: 0 calc(8 * var(--u)); }
+.hdr .side { color: var(--soft); font-size: calc(18 * var(--u)); overflow: hidden; text-overflow: ellipsis; padding-bottom: 0.2em; margin-bottom: -0.2em; }
+.hdr .side strong { color: var(--ink); font-weight: 600; }
+.hdr canvas { position: absolute; display: block; }
+
+/* What a window shows: a small arrow after its name, and the list that opens. */
+.hdr .pick, .hdr .off {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: calc(24 * var(--u)); height: calc(24 * var(--u)); margin: 0 0 0 calc(6 * var(--u)); padding: 0;
+  border: 0; border-radius: calc(4 * var(--u)); background: none; color: var(--soft); cursor: pointer;
+}
+.hdr .pick::after, .hdr .off::after { content: ""; position: absolute; inset: calc(-10 * var(--u)) calc(-16 * var(--u)); } /* easier to touch */
+.hdr .pick svg, .hdr .off svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.hdr .pick[aria-expanded=true] { color: var(--ink); }
+.hdr .picks { position: absolute; z-index: 4; display: flex; flex-direction: column; max-height: calc(100% - 8px); overflow: hidden auto; scrollbar-width: thin; padding: calc(4 * var(--u)) 0; border: 1px solid var(--edge); border-radius: 6px; background: var(--ground); }
+.hdr .picks button {
+  display: flex; align-items: center; justify-content: space-between; gap: calc(22 * var(--u)); flex: none; padding: calc(6 * var(--u)) calc(14 * var(--u)); border: 0; background: none; color: var(--soft);
+  font-size: calc(17 * var(--u)); line-height: 1.25; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.hdr .picks button[aria-checked=true], .hdr .picks button[role=menuitemcheckbox] { color: var(--ink); }
+.hdr .picks button[role=menuitemradio][aria-checked=true] { font-weight: 600; }
+.hdr .picks hr { flex: none; width: 100%; height: 1px; border: 0; margin: calc(4 * var(--u)) 0; background: var(--edge); }
+.hdr .picks.two { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; }
+.hdr .picks.two button { padding: calc(6 * var(--u)) calc(11 * var(--u)); gap: calc(10 * var(--u)); } .hdr .picks.two hr { display: none; } .hdr .picks.two button:nth-of-type(n + 4) { border-left: 1px solid var(--edge); }
+.hdr .picks i { position: relative; flex: none; width: calc(28 * var(--u)); height: calc(11 * var(--u)); margin: 0 calc(1 * var(--u)); border-radius: 99px; background: #2c323e; } /* as the page's others (style.css) */
+.hdr .picks i::after { content: ""; position: absolute; left: calc(-1 * var(--u)); top: calc(-3 * var(--u)); width: calc(17 * var(--u)); height: calc(17 * var(--u)); border-radius: 50%; background: #8a92a1; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65); }
+.hdr .picks button[aria-checked=true] i { background: rgba(var(--accent-rgb), 0.55); }
+.hdr .picks button[aria-checked=true] i::after { left: calc(12 * var(--u)); background: var(--accent-light); }
+.hdr button:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: -2px; }
+@media (hover: hover) { .hdr .pick:hover, .hdr .off:hover, .hdr .picks button:hover { color: var(--ink); } }
+@media (pointer: coarse) { .hdr .picks button { min-height: 36px; font-size: max(calc(17 * var(--u)), 13.5px); } } /* for a finger */
+
+/* The picture's own numbers, beside its name. */
+.hdr .now { display: flex; gap: calc(26 * var(--u)); }
+.hdr .now span { display: inline-flex; align-items: center; gap: calc(9 * var(--u)); }
+.hdr .now b { font-size: calc(19 * var(--u)); font-variant-numeric: tabular-nums; }
+.hdr .now s { width: calc(13 * var(--u)); height: calc(13 * var(--u)); text-decoration: none; }
+.hdr .now .space { flex: none; width: calc(22 * var(--u)); height: calc(13 * var(--u)); margin-right: calc(-3 * var(--u)); overflow: visible; fill: none; } /* as high as the squares, or the words would be higher than the window's name */
+.hdr .now .space path:first-child { stroke: rgba(150, 157, 172, 0.6); stroke-width: 1.1; }
+.hdr .now .space path:last-child { fill: var(--ink); } .hdr .now span:first-child .space path:last-child { fill: #969dac; }
+.hdr .now.tight { gap: calc(13 * var(--u)); flex: none; font-size: calc(16 * var(--u)); }
+.hdr .now.tight span { gap: calc(5 * var(--u)); }
+.hdr .now.tight b { font-size: calc(17 * var(--u)); }
+.hdr .now.tight :is(s, .space) { display: none; }
+.hdr .picture { cursor: crosshair; touch-action: manipulation; }
+.hdr .picture.empty { cursor: default; }
+.hdr .timed { cursor: crosshair; touch-action: pan-y; }
+
+/* What is written in rows. */
+.hdr table { width: 100%; border-collapse: collapse; font-size: calc(18 * var(--u)); font-variant-numeric: tabular-nums; }
+.hdr td, .hdr th { padding: calc(3 * var(--u)) calc(14 * var(--u)) calc(2 * var(--u)); text-align: right; font-weight: 400; white-space: nowrap; }
+.hdr th { color: var(--soft); font-size: calc(17 * var(--u)); }
+.hdr td:first-child, .hdr th:first-child { text-align: left; color: var(--soft); }
+.hdr tr + tr td { border-top: var(--hair) solid #23272f; }
+.hdr table.airy td, .hdr table.airy th { padding: calc(6 * var(--u)) calc(14 * var(--u)); }
+.hdr u { text-decoration: none; font-size: calc(14 * var(--u)); font-weight: 600; line-height: 1; color: #c9cfda; border: var(--hair) solid #4a5160; border-radius: calc(3 * var(--u)); padding: 0 calc(5 * var(--u)); margin-left: calc(5 * var(--u)); }
+.hdr .point { display: flex; gap: calc(16 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)) calc(10 * var(--u)); align-items: center; }
+.hdr .point i { width: calc(74 * var(--u)); height: calc(74 * var(--u)); border: var(--hair) solid var(--edge); flex: none; }
+.hdr .point small { display: block; color: var(--soft); font-size: calc(17 * var(--u)); }
+.hdr .point strong { display: block; font-weight: 600; font-size: calc(27 * var(--u)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hdr .point strong small { display: inline; margin-left: calc(5 * var(--u)); }
+/* « Point de mesure » over the picture, in a view without it. */
+
+/* Why there is nothing to measure: where the picture will be. */
+.hdr .why { position: absolute; z-index: 1; --t: 1; transform: translate(-50%, -50%); width: max-content; text-align: center; pointer-events: none; }
+.hdr .why b { display: block; font-size: calc(max(14.5px, 24 * var(--u)) * var(--t)); }
+.hdr .why span { display: block; margin-top: calc(8 * var(--u)); color: var(--soft); font-size: calc(max(13px, 18 * var(--u)) * var(--t)); line-height: 1.4; }
+.hdr .why span:empty { display: none; }
+.hdr .why.over { padding: calc(10 * var(--u)) calc(16 * var(--u)); border-radius: 6px; background: var(--ground); } /* over the scales of a tool */
+
+/* ---- the settings of the windows over the video */
+.hdr-set { --edge: #2a2f39; --rule: #1d2129; --ink: #eceff4; --soft: #a3abb9; --faint: #6b7382; color: var(--ink); font-size: 14px; line-height: 1.35; }
+.hdr-set [hidden] { display: none !important; }
+.hdr-set button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+.hdr-set h3 { margin: 0; padding: 20px 0 5px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+.hdr-set h3:first-child { padding-top: 10px; }
+.hdr-set .row { position: relative; margin: 0; padding: 13px 0; border-bottom: 1px solid var(--rule); }
+.hdr-set .row.flat { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.hdr-set .row b { display: block; font-weight: 600; font-size: 14px; }
+.hdr-set .row small { display: block; color: var(--faint); font-size: 12.7px; }
+.hdr-set .row > small:first-child { margin: -2px 0 0; }
+.hdr-set output { position: absolute; right: 0; top: 13px; color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.hdr-set .seg { display: flex; padding: 3px; border-radius: 8px; background: #14171d; margin-top: 10px; }
+.hdr-set .seg button { flex: 1 1 0; min-width: 0; min-height: 28px; padding: 3px 5px; border-radius: 6px; color: var(--soft); font-size: 13px; font-weight: 500; line-height: 1.2; }
+.hdr-set .seg button.on { background: #2c323e; color: var(--ink); font-weight: 600; }
+.hdr-set .opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.hdr-set .opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hdr-set .row > .opts:first-child { margin-top: 0; }
+.hdr-set .opts button { min-height: 38px; border: 1px solid var(--edge); border-radius: 9px; padding: 7px 8px; text-align: center; color: var(--soft); font-size: 13px; font-weight: 500; line-height: 1.25; }
+.hdr-set .opts button.on { border-color: var(--accent-light); background: rgba(var(--accent-rgb), 0.2); color: var(--ink); font-weight: 600; }
+.hdr-set input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 24px; margin: 7px 0 -5px; padding: 0; background: none; cursor: pointer; --at: 0; }
+.hdr-set input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent-light) calc(7px + (100% - 14px) * var(--at)), #262b34 0); }
+.hdr-set input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 50%; background: #fff; }
+.hdr-set input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: #262b34; }
+.hdr-set input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent-light); }
+.hdr-set input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+/* The picture's grid the windows may be placed on, and its corners. */
+.hdr-set .nine { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; padding: 7px; border: 1px solid var(--edge); border-radius: 9px; }
+.hdr-set .nine button { min-height: 48px; padding: 3px 4px; border: 1px dashed #4a5160; border-radius: 6px; color: var(--ink); font-size: 12.5px; line-height: 1.2; overflow-wrap: break-word; }
+.hdr-set .nine button.there { border: 1px solid var(--accent-light); background: rgba(var(--accent-rgb), 0.2); }
+.hdr-set .nine button.held { background: var(--accent); color: #fff; font-weight: 600; }
+.hdr-set .four { position: relative; width: 208px; max-width: 100%; aspect-ratio: 16 / 9; margin-top: 10px; border: 1px solid var(--edge); border-radius: 9px; }
+.hdr-set .four button { position: absolute; width: 38%; height: 38%; border: 1px dashed #4a5160; border-radius: 6px; }
+.hdr-set .four .tl { left: 7px; top: 7px; } .hdr-set .four .tr { right: 7px; top: 7px; } .hdr-set .four .bl { left: 7px; bottom: 7px; } .hdr-set .four .br { right: 7px; bottom: 7px; }
+.hdr-set .four button.on { border: 1px solid var(--accent-light); background: rgba(var(--accent-rgb), 0.2); }
+.hdr-set button:focus-visible, .hdr-set input:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 2px; }
+@media (hover: hover) { .hdr-set .seg button:hover, .hdr-set .opts button:hover { color: var(--ink); } .hdr-set .nine button:not(.there):hover, .hdr-set .four button:not(.on):hover { background: #14171d; } }
+@media (pointer: coarse) { .hdr-set .seg button { min-height: 34px; } .hdr-set .opts button { min-height: 42px; } .hdr-set .sw::before { content: ""; position: absolute; inset: -12px; } }

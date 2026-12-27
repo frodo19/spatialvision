@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="service.spatialvision" name="Spatial Vision" version="1.0.0" provider-name="Nestya">
+<addon id="service.spatialvision" name="Spatial Vision" version="1.1.0" provider-name="Nestya">
   <requires>
     <import addon="xbmc.python" version="3.0.1"/>
   </requires>
@@ -9,11 +9,20 @@
     <provides>executable</provides>
   </extension>
   <extension point="xbmc.addon.metadata">
-    <summary lang="en_GB">3D sound visualisation</summary>
-    <description lang="en_GB">A real-time 3D scene of the sound. Requires a version of Kodi that includes a spatial audio engine.</description>
+    <summary lang="en_GB">Spatial audio and HDR analysis tools</summary>
+    <description lang="en_GB">Real-time 3D sound scene, heatmaps and HDR analysis.</description>
     <platform>linux</platform>
     <license>GPL-3.0-or-later</license>
-    <news>1.0.0
+    <news>1.1.0
+- Real-time HDR analysis: brightness heatmap, wide gamut and measuring tools
+- Automatic binaural view for headphones
+- Object size; front, top and side views
+- View selector, your own views and playback info over the video
+- Redesigned settings and web interface
+- German, Spanish, Italian and Hungarian
+- LibreELEC (thanks to frodo19)
+
+1.0.0
 - First public version</news>
     <assets>
       <icon>resources/icon.png</icon>

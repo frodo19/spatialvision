@@ -1,4 +1,5 @@
-/* Spatial Vision in a web browser: the room of the TV, in true 3D, turned with a finger.
+/* The page's part "audio" (page.js): the room of the TV, in true 3D, turned with a finger, the level meters, the list of
+ * the objects; the feed that tells them, and Kodi's settings in its words.
  *
  * The add-on tells this page, several times a second and a little ahead of the film, where all is
  * (see web.py). The page keeps a clock in step with the box, and draws each moment when its time
@@ -8,6 +9,9 @@
 (function () {
   // The page's own words in the language of this device (lang.js); Kodi's come in both from Kodi (localize).
   const T = Lang.t, TN = Lang.n;
+  // As a part of the page (at the end): the modules on show, and what is written over each.
+  const placed = new Map(); // kind -> its item in the view on show
+  const heads = {}; // kind -> what is written in its head, made once
   // ---- the room, as scene.py has it; its height and what stands at ear height, those of the room drawn
   // (useRoom, below)
   const DEPTH = 1.25, LOOK_Z = 0.30, DISTANCE = 6.0, FOCAL = 1060;
@@ -22,10 +26,19 @@
   const UNIT = FOCAL / DISTANCE; // panel pixels a room unit takes at its centre, on the TV
   const SILENT = -70, EAR = 0.02, STEM_LIGHT = 0.31, SHADOW_LIGHT = 0.56;
   // « Pieds des enceintes » (scene.STANDS): in the high room, under each speaker at ear height, "dark" (a thin round
-  // bar, STAND_WIDTH of its shadow's width, darker at its sides, as the TV's stand.png; its shadow black, that
-  // opaque), "light" (as below one up high) or "none"
-  const STANDS = ["dark", "light", "none"], STAND_WIDTH = 0.16, STAND_SHADOW = 0.69;
+  // bar, STAND_WIDTH of the width of the shadow one up high has, darker at its sides, as the TV's stand.png), "light"
+  // (as below one up high) or "none"; on a flat round base, of which the walls leave a half or a quarter (scene.BASE_ROUND,
+  // BASE_THICK, BASE_RIM; tools/make_bases.py: how wide its rim is, and how much of its grey its side and its top have)
+  const STANDS = ["dark", "light", "none"], STAND_WIDTH = 0.16;
   const STAND_EDGE = [34, 37, 44], STAND_MIDDLE = [86, 93, 108];
+  const BASE_ROUND = 0.062, BASE_THICK = 0.012, BASE_RIM = { dark: [104, 112, 130], light: [150, 156, 165] };
+  const RIM_WIDE = 0.0065, BASE_SIDE = 0.38, BASE_TOP = 0.70;
+  // A line down to the floor stays that far from a wall, and a dark stand's bar: no side of it is in it or beyond
+  // (scene.foot)
+  const LINE_IN = 0.014, STAND_IN = 0.0175;
+  // « Enceintes au repos » shown (scene.REST): a cube's grey while nothing is heard of it, and how opaque it
+  // is; of glass, its front only, an empty cube that the sound fills
+  const REST = { glass: [[158, 166, 180], 0.85], solid: [[96, 102, 114], 1] }, REST_EDGES = 0.55; // a glass subwoofer's
   const CUBES = { glass: { half: 0.075, ball: 31 }, solid: { half: 0.075, ball: 34 } }; // scene.CUBES
   // The listener's speakers, as the add-on tells them (info.layout, see viewer._layout_info): their
   // names, places as the room shows them, kinds, the meters' order (a number of null: the one meter of
@@ -53,7 +66,7 @@
   // colours chosen in Kodi's "Apparence de la scène" (info.loudness, info.balls; colourwindow.py).
   const LOUDNESS_MADE = [[SILENT, 0.15, DARK], [-44, 0.42, DARK], [-32, 0.82, GREEN], [-18, 0.92, YELLOW], [-6, 1.0, RED]];
   const BALLS_MADE = [[64, 196, 255], [255, 170, 48]];
-  let LOUDNESS = LOUDNESS_MADE, BALLS = BALLS_MADE;
+  let LOUDNESS = LOUDNESS_MADE, BALLS = BALLS_MADE, LAYERS = {}; // the last: the binaural view's colours (colours.layers())
   function blend(colours, part) { // that far along them, 0 to 1, each blended into the next
     if (colours.length === 1) return colours[0].slice();
     const at = clamp(part, 0, 1) * (colours.length - 1), k = Math.min(Math.floor(at), colours.length - 2);
@@ -111,6 +124,12 @@
       look.room = tallRoom(Array.isArray(each) ? each[frame] || each[0] : each, Boolean(info.room && info.room.tall));
     }
     if (opt.asked.only_objects === false) look.alone = false;
+    if (known("speakers_always", "boolean")) look.always = option("speakers_always");
+    if (known("object_sizes", "boolean")) look.sizes = option("object_sizes");
+    if (known("binaural", "boolean") && typeof Dome !== "undefined") {
+      look.binaural = option("binaural") ? { view: Object.keys(Dome.VIEWS)[option("binaural_view")] || "centre",
+        look: Dome.LOOKS[option("binaural_look")] || Dome.LOOK, listener: option("binaural_listener") / 100, headphones: option("binaural_headphones") !== false } : null;
+    }
     if (known("ball_colours", "string")) {
       const [own, chosen] = coloursOf(option("ball_colours")), colours = rgbs(chosen);
       look.balls = own && colours.length ? colours : fixed.balls;
@@ -118,6 +137,12 @@
     if (known("speaker_colours", "string")) {
       const [own, chosen] = coloursOf(option("speaker_colours")), colours = rgbs(chosen);
       look.loudness = own && colours.length > 1 ? ownLoudness(colours, fixed.loudness) : fixed.loudness;
+    }
+    if (look.binaural && known("binaural_base_colours", "string")) { // colours.layers()
+      const own = (key, least = 2) => { const [custom, chosen] = coloursOf(option(key)), colours = rgbs(chosen); return custom && colours.length >= least ? ownLoudness(colours, fixed.loudness) : null; };
+      const high = own("binaural_height_colours");
+      look.binaural = Object.assign({}, look.binaural, { layers: { base: own("binaural_base_colours") || look.loudness, bass: own("binaural_bass_colours", 1) || look.loudness,
+        phones: own("binaural_headphone_colours") || look.loudness, height: high ? high.map((s) => [s[0], s[2]]) : fixed.heights } });
     }
     if (known("heat_custom", "string")) {
       const colours = rgbs(coloursOf(option("heat_custom"))[1]);
@@ -131,7 +156,7 @@
     const info = net.info || {}, set = net.speakers;
     if (!net.idle || !set || !set.layout) return info;
     const { style, marks, wave, room } = set.now;
-    return Object.assign({}, info, { layout: set.layout, room, cubes: CUBES[style] ? style : info.cubes,
+    return Object.assign({}, info, { layout: option("binaural") ? null : set.layout, room, cubes: CUBES[style] ? style : info.cubes,
       lines: marks, wave: wave !== false, bass: true }); // all the subwoofers there are, unlit
   }
   let lookNow = {}; // the news with the settings over them, made again whenever either changes
@@ -139,11 +164,15 @@
     lookNow = lookOf(newsNow());
     takeColours(lookNow);
   }
+  let loudAge = 0; // how often that came: the levels that stand still take the new colours too
   function takeColours(info) {
-    const balls = info && info.balls, loud = info && info.loudness;
+    const balls = info && info.balls, { base, bass, phones, height } = (info && info.binaural && info.binaural.layers) || {};
+    const along = (loud) => (Array.isArray(loud) && loud.length === LOUDNESS_MADE.length && loud.every((s) => Array.isArray(s) && isColour(s[2]))
+      ? loud.map((s, k) => [k ? s[0] : SILENT, s[1], s[2]]) : null);
     BALLS = Array.isArray(balls) && balls.length && balls.every(isColour) ? balls : BALLS_MADE;
-    LOUDNESS = Array.isArray(loud) && loud.length === LOUDNESS_MADE.length && loud.every((s) => Array.isArray(s) && isColour(s[2]))
-      ? loud.map((s, k) => [k ? s[0] : SILENT, s[1], s[2]]) : LOUDNESS_MADE;
+    LOUDNESS = along(info && info.loudness) || LOUDNESS_MADE; loudAge++;
+    LAYERS = { base: along(base) || LOUDNESS, bass: along(bass) || LOUDNESS, phones: along(phones) || LOUDNESS,
+      height: Array.isArray(height) && height.length > 1 && height.every((s) => Array.isArray(s) && isColour(s[1])) ? height : undefined };
     const custom = info && info.heat && info.heat.custom;
     if (typeof Heat !== "undefined" && Array.isArray(custom) && custom.length >= 2 && custom.every((s) => Array.isArray(s) && isColour(s[2]))) {
       if (JSON.stringify(Heat.COLOURS.custom) !== JSON.stringify(custom)) { Heat.COLOURS.custom = custom; stepLooks.clear(); }
@@ -157,29 +186,33 @@
   // Where one looks from: (turn, how far from above). The TV's own first: that of the frame drawn (CAMERAS,
   // the room's "camera" as Kodi tells it; useRoom).
   const CAMERAS = { tight: [-0.25, 0.34], wide: [-0.13, 0.34], raised: [-0.25, 0.34] }; // scene._CAMERAS
-  const VIEWS = { tv: CAMERAS.tight.slice(), face: [0, 0.30], top: [0, Math.PI / 2], side: [-Math.PI / 2, 0.12] };
+  const VIEWS = { tv: CAMERAS.tight.slice(), face: [0, 0.34], top: [0, Math.PI / 2], side: [-Math.PI / 2, 0.12] };
   const QUERY = new URLSearchParams(location.search);
   const LEAD = Number(QUERY.get("lead") || 0.03); // seconds from drawing to being seen
-  // What may stay over the room in full screen. The box at the top left holds two of them: the
-  // format's logo, and the words beside it (so many objects, or the layout of the channels).
-  // Their names: lang.js's "part_" and theirs.
-  const PARTS = ["mode", "meters", "format", "channels", "film", "views", "list"];
 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
-  const rgba = (c, a) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a.toFixed(3) + ")";
+  const OPAQUE = Array.from({ length: 1001 }, (_, k) => (k / 1000).toFixed(3) + ")"); // written once: some 500 colours are asked for at every frame
+  const rgba = (c, a) => "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + (a >= 0 && a <= 1 ? OPAQUE[Math.round(1000 * a)] : a.toFixed(3) + ")");
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-  function heard(db) {
-    if (db == null || db <= SILENT) return [0, LOUDNESS[0][2]];
+  const heard = (db) => lightOf(LOUDNESS, db); // of a speaker
+  function lightOf(stops, db) {
+    if (db == null || db <= SILENT) return [0, stops[0][2]];
     let k = 0;
-    while (k < LOUDNESS.length - 2 && db > LOUDNESS[k + 1][0]) k++;
-    const [low, faint, dull] = LOUDNESS[k], [high, strong, bright] = LOUDNESS[k + 1];
+    while (k < stops.length - 2 && db > stops[k + 1][0]) k++;
+    const [low, faint, dull] = stops[k], [high, strong, bright] = stops[k + 1];
     const part = Math.min(1, (db - low) / (high - low));
     return [faint + (strong - faint) * part, mix(dull, bright, part)];
   }
   const tint = (z) => blend(BALLS, z);
+  // A speaker's place, as the room drawn has it (scene.stood): on a wall up high, as high as fits under the
+  // ceiling; where that is above the speakers' places ("raised", "tall"), as high as those on the ceiling.
+  const onWall = (z) => z > 0.9 && z < 1; // scene.WALL_TOP
+  const stood = ([x, y, z]) => [x, y, onWall(z) && WALLS[2] > HEIGHT + 1e-6 ? 1 : z];
+  // The height an object at the ceiling is shown at, the least there is of it (scene.Layout.peak)
+  const peakOf = (layout) => Math.min(1, ...layout.places.map((p) => stood(p)[2]).filter(onWall));
   function world(x, y, z, half, grounded) { // where it is drawn, its middle: what is at ear height stands on the floor
     // In the high room, at the head's height; a subwoofer (grounded) on the floor in every room (scene.lifted).
     const lift = BASE === null || grounded ? half / HEIGHT : BASE;
@@ -223,23 +256,25 @@
     const w = told.walls, raise = tall ? w[0] - 1 : 0;
     return Object.assign({}, told, { tall, walls: [w[0], w[1], Math.round((told.height + raise) * 1e5) / 1e5] });
   }
-  /** That room drawn from now on; what was worked out for another is worked out again, its heat tables asked
-   * (those of each room in each frame: another frame is another room for them). */
+  /** That room drawn from now on; what was worked out for another is worked out again. */
   function useRoom(told) {
     const r = roomOf(told), key = JSON.stringify(r);
     if (key === roomKey) return;
-    const other = r.name !== ROOM.name || r.frame !== ROOM.frame || r.tall !== ROOM.tall;
     ROOM = r; roomKey = key;
     HEIGHT = r.height; BASE = r.base; FLOATING = r.floating; WALLS = r.walls;
-    if (r.camera[0] !== VIEWS.tv[0] || r.camera[1] !== VIEWS.tv[1]) { // the TV's view of this frame; seen from it, the page goes there
-      VIEWS.tv = r.camera.slice();
-      if (cam.view === "tv") cam.glide = { start: performance.now(), from: [cam.yaw, cam.pitch, cam.zoom], to: [VIEWS.tv[0], VIEWS.tv[1], 1] };
-    }
     frame();
-    heatAir = null; fans = null;
-    heatRun.map = null; heatRun.changed = true; heatField.madeAt = -1e9;
-    if (other) { heatRun.tables = null; heatRun.cells = null; heatRun.askedAt = -1e9; }
+    heatRun.map = heatRun.places = null;
     roomLayer.key = ""; layoutView.room.key = ""; seat.key = "";
+  }
+  // The binaural view in place of the room (« Vue binaurale », dome.js): {view, look, listener}, null for the room
+  const domeNow = () => (typeof Dome !== "undefined" && lookNow.binaural) || null;
+  /** The views of what is shown, the room or the binaural view, the first of them the TV's own angle; seen from one, the page goes there. */
+  function useHome() {
+    const dome = domeNow(), all = Dome.VIEWS, was = VIEWS[cam.view];
+    Object.assign(VIEWS, dome ? { tv: dome.view === "side" ? all.side : all.centre, face: all.front, top: all.top, side: all.profile }
+      : { tv: ROOM.camera.slice(), face: [0, 0.34], top: [0, Math.PI / 2], side: [-Math.PI / 2, 0.12] });
+    const home = VIEWS[cam.view];
+    if (home && (home[0] !== was[0] || home[1] !== was[1])) cam.glide = { start: performance.now(), from: [cam.yaw, cam.pitch, cam.zoom], to: [home[0], home[1], 1] };
   }
   // The page's room: as the viewer tells it, else as the settings have it (while no film plays).
   const pageRoom = () => lookNow.room || (net.speakers && net.speakers.now && net.speakers.now.room) || null;
@@ -247,7 +282,8 @@
   // ---- what the add-on tells
   const net = { connected: false, version: null, era: null, idle: true, info: {}, clock: null, moments: [], samples: [],
     objects: false, source: null, want: "", // whether the film has objects; the events, and the heat maps asked with them
-    speakers: null }; // what the speaker layout window needs, as Kodi tells it (web.speakers_told)
+    speakers: null, // what the speaker layout window needs, as Kodi tells it (web.speakers_told)
+    play: null, shown: null }; // the video that plays, whatever its sound is; what is over it on the main display
 
   function serverNow() {
     if (!net.samples.length) return null;
@@ -260,7 +296,10 @@
         const t0 = performance.now();
         const answer = await (await fetch("clock", { cache: "no-store" })).json();
         const t1 = performance.now();
-        net.samples.push({ offset: answer.now - (t0 + t1) / 2000, rtt: t1 - t0 });
+        const one = { offset: answer.now - (t0 + t1) / 2000, rtt: t1 - t0 };
+        // Far from the ones before, the box's clock began anew, or this device's stood still as it slept: those count no more.
+        if (net.samples.some((s) => Math.abs(one.offset - s.offset) > 0.1 + (one.rtt + s.rtt) / 2000)) net.samples = [];
+        net.samples.push(one);
         if (net.samples.length > 24) net.samples.shift();
       } catch (e) { /* tried again later */ }
     }
@@ -295,14 +334,19 @@
     if (now != null) while (net.moments.length > 2 && net.moments[1].t < now - 1.0) net.moments.shift();
   }
   // The page's heat maps, if it shows one, are in its address: web.py then adds what they need to the
-  // moments (see heatWant). Another choice, another address.
+  // moments (see heatWant). Another choice, another address. While the view on show has nothing of the sound,
+  // "light": all but the moments, for which Kodi's side then works out nothing.
+  const wanted = () => { const heat = placed.size ? heatWant() : ""; return !placed.size ? "light" : heat ? "heat=" + heat : ""; };
   function listen() {
-    const want = heatWant(), source = new EventSource("events" + (want ? "?heat=" + want : ""));
+    const want = wanted(), source = new EventSource("events" + (want ? "?" + want : ""));
     net.source = source; net.want = want;
-    const on = (kind, act) => source.addEventListener(kind, (e) => { if (net.source === source) act(JSON.parse(e.data)); });
+    const on = (kind, act) => source.addEventListener(kind, (e) => { if (net.source === source) { stir(); act(JSON.parse(e.data)); } });
     on("hello", (d) => {
       if (net.version && d.version && d.version !== net.version) { location.reload(); return; }
       net.version = d.version; net.connected = true;
+      if (net.samples.length) keepTime(4); // it was away for a while
+      if (typeof Dome !== "undefined") Dome.version(d.version);
+      if (typeof HeatLight !== "undefined") HeatLight.version(d.version);
       net.era = d.era; net.idle = d.idle; net.info = d.info || {}; net.clock = d.clock; net.moments = []; drawn.t = null;
       takeLook();
       net.objects = !!d.objects; net.heatRoom = d.heatroom || null;
@@ -311,12 +355,16 @@
       showSpeakers(d.speakers || null); // before the heat map's choices: "Mixage d'origine" is in there
       showOptionsTold(d.options || null);
       showInfo();
-      showTv(d.tv === undefined ? null : d.tv);
       showRemember(d.remember === undefined ? null : d.remember);
+      if (d.play !== undefined) net.play = d.play;
+      if (d.shown !== undefined) net.shown = d.shown;
+      Page.tell("film"); Page.tell("shown"); Page.tell("views", d.views);
     });
+    on("views", (d) => Page.tell("views", d)); // one's own
+    on("play", (d) => { net.play = d; Page.tell("film"); });
+    on("shown", (d) => { net.shown = d; Page.tell("shown"); });
     on("info", (d) => { net.info = d; takeLook(); showInfo(); });
     on("options", (d) => showOptionsTold(d));
-    on("tv", (d) => showTv(d.on));
     on("remember", (d) => showRemember(d.on));
     on("speakers", (d) => showSpeakers(d));
     on("heatroom", (d) => { net.heatRoom = d; heatRun.map = null; }); // the heat maps' room, before its moments
@@ -329,8 +377,9 @@
       take(d.m, d.clock.held);
       if (d.objects !== undefined && !!d.objects !== net.objects) { net.objects = !!d.objects; showHeat(); }
     });
-    source.onerror = () => { if (net.source === source) { net.connected = false; showTv(); showRemember(); showSpeakers(); } };
-    source.onopen = () => { if (net.source === source) { net.connected = true; showTv(); showRemember(); showSpeakers(); } };
+    const reached = (yes) => { if (net.source === source) { net.connected = yes; showRemember(); showSpeakers(); Page.tell("film"); Page.tell("shown"); } };
+    source.onerror = () => reached(false);
+    source.onopen = () => reached(true);
   }
   function listenAgain() {
     if (net.source) net.source.close();
@@ -341,14 +390,27 @@
     if (!a || (b && b.length !== a.length)) return b; if (!b) return a; // another room of speakers since
     return a.map((v, k) => v + (b[k] - v) * w);
   }
-  /** What is in the room at that film time: {objects: [[index, x, y, z, light, stir]], levels, late}. */
+  /** The sound that grows (web.py's "g"), between two moments: {dome: whether around the head, n: its numbers, parts: how much
+   * of each object is in it}, null if there is none. */
+  function largeOf(a, b, w) {
+    if (!a && !b) return null;
+    const one = a || b, both = a && b && a[0] === b[0], part = both ? 0 : a ? 1 - w : w; // alone, it comes or goes
+    const n = one[1].map((v, k) => (both ? v + (b[1][k] - v) * w : k === 4 || k === 10 ? v * part : v)), parts = new Map();
+    if (both) {
+      for (const [index, v] of a[2]) parts.set(index, v * (1 - w));
+      for (const [index, v] of b[2]) parts.set(index, (parts.get(index) || 0) + v * w);
+    } else for (const [index, v] of one[2]) parts.set(index, v * part);
+    return { dome: Boolean(one[0]), n, parts };
+  }
+  /** What is in the room at that film time: {objects: [[index, x, y, z, light, stir]], levels, ears: what headphones
+   * give, for the binaural view (dome.told), large, late}. */
   function at(time) {
     const m = net.moments;
     if (!m.length || time == null) return null;
     let k = m.length - 1;
     while (k > 0 && m[k].t > time) k--;
     const a = m[k], b = m[k + 1];
-    if (!b || time <= a.t) return { objects: a.o, levels: a.s, late: time - a.t > 0.12 };
+    if (!b || time <= a.t) return { objects: a.o, levels: a.s, ears: a.h || null, large: largeOf(a.g, a.g, 0), late: time - a.t > 0.12 };
     const w = clamp((time - a.t) / (b.t - a.t), 0, 1);
     const later = new Map(b.o.map((o) => [o[0], o]));
     const jumps = a.j ? new Map(a.j) : null; // index: the film time at which it is put elsewhere
@@ -366,18 +428,18 @@
       } else objects.push([o[0], o[1], o[2], o[3], o[4] * (1 - w), o[5]]);
     }
     for (const n of later.values()) objects.push([n[0], n[1], n[2], n[3], n[4] * w, n[5]]);
-    return { objects, levels: lerpLevels(a.s, b.s, w), late: false };
+    return { objects, levels: lerpLevels(a.s, b.s, w), ears: a.h || b.h ? Dome.between(a.h, b.h, w) : null, large: largeOf(a.g, b.g, w), late: false };
   }
 
   // ---- where one looks from
   const cam = { yaw: VIEWS.tv[0], pitch: VIEWS.tv[1], zoom: 1, view: "tv", moved: 0, glide: null };
-  function basis(yaw, pitch) {
+  function basis(yaw, pitch, look = LOOK_Z) { // look: how high above the floor what it looks at is
     const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
     const r = [cy, -sy, 0], f = [sy * cp, cy * cp, -sp], u = [sy * sp, cy * sp, cp];
-    return { r, f, u, c: [-DISTANCE * f[0], -DISTANCE * f[1], LOOK_Z - DISTANCE * f[2]], yaw, pitch };
+    return { r, f, u, c: [-DISTANCE * f[0], -DISTANCE * f[1], look - DISTANCE * f[2]], yaw, pitch, look };
   }
   function toEye(b, p) { // (right, up, depth)
-    const x = p[0], y = p[1], z = p[2] - LOOK_Z;
+    const x = p[0], y = p[1], z = p[2] - b.look;
     return [x * b.r[0] + y * b.r[1], x * b.u[0] + y * b.u[1] + z * b.u[2], DISTANCE + x * b.f[0] + y * b.f[1] + z * b.f[2]];
   }
   // What is to be seen of the room from any side: a little more than it, above its ceiling as much more
@@ -391,16 +453,36 @@
     for (const a of [-x, x]) for (const b of [-y, y]) for (const c of [0, z]) FRAME.push([a, b, c]);
   }
   frame();
-  function lens(b, w, h, zoom = cam.zoom) {
+  // While one looks from the same place at the same room, the same lens is given: what is worked out for things that stand still
+  // (the cubes, their stands, the subwoofers' drivers) is kept on it, L.still.
+  const lenses = [];
+  function lens(b, w, h, zoom = cam.zoom, all = FRAME) { // all: what is to be seen
+    const same = lenses.find((L) => L.b.yaw === b.yaw && L.b.pitch === b.pitch && L.b.look === b.look && L.w === w && L.h === h && L.zoom === zoom && L.all === all);
+    if (same) return same;
+    if (lenses.length > 2) lenses.shift();
+    lenses.push(lensOf(b, w, h, zoom, all));
+    return lenses[lenses.length - 1];
+  }
+  /** What `make` gives for a thing of that kind at that place and as large, the same as long as it is seen from there. */
+  function still(L, kind, [x, y, z], size, make) {
+    const key = kind + 16 * (x * 1009 + y * 1000003 + z * 31337 + size * 7); // told apart by a number: quicker than by its words
+    let it = L.still.get(key);
+    if (it && it.x === x && it.y === y && it.z === z && it.size === size) return it.made;
+    if (L.still.size > 400) L.still.clear();
+    it = { x, y, z, size, made: make() };
+    L.still.set(key, it);
+    return it.made;
+  }
+  function lensOf(b, w, h, zoom, all) {
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-    for (const p of FRAME) {
+    for (const p of all) {
       const [right, up, depth] = toEye(b, p);
       const u = right / depth, v = -up / depth;
       u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
     }
     const margin = Math.min(w, h) * 0.04;
     const F = Math.min((w - 2 * margin) / (u1 - u0), (h - 2 * margin) / (v1 - v0)) * zoom;
-    return { b, F, cx: w / 2 - F * (u0 + u1) / 2, cy: h / 2 - F * (v0 + v1) / 2, lw: Math.max(0.6, F / FOCAL * 1.15) };
+    return { b, F, cx: w / 2 - F * (u0 + u1) / 2, cy: h / 2 - F * (v0 + v1) / 2, lw: Math.max(0.6, F / FOCAL * 1.15), w, h, zoom, all, still: new Map() };
   }
   function project(L, p) {
     const [right, up, depth] = toEye(L.b, p);
@@ -519,7 +601,8 @@
 
   // ---- a cube: its faces, each lit as on the TV
   const FACES = [[2, 1, 1.0], [2, -1, 0.86], [1, -1, 0.86], [1, 1, 0.62], [0, 1, 0], [0, -1, 0]];
-  function cubeFaces(L, centre, half) {
+  const cubeFaces = (L, centre, half) => still(L, 1, centre, half, () => facesOf(L, centre, half));
+  function facesOf(L, centre, half) {
     const out = [];
     for (const [axis, sign, light] of FACES) {
       const a = (axis + 1) % 3, b = (axis + 2) % 3, middle = centre.slice();
@@ -532,15 +615,18 @@
     }
     return out;
   }
-  function fillFace(g, points, fill) {
-    g.beginPath(); points.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
-    g.fillStyle = fill; g.fill();
+  /** The way round those points; kept with them, once they are drawn again. */
+  function wayRound(points) {
+    if (points.way) return points.way;
+    const way = new Path2D();
+    points.forEach((p, k) => (k ? way.lineTo(p[0], p[1]) : way.moveTo(p[0], p[1]))); way.closePath();
+    return (points.way = way);
   }
+  function fillFace(g, points, fill) { g.fillStyle = fill; g.fill(wayRound(points)); }
   // Rounded at the corners, as the TV's pictures are: a sharp corner seen at a slant would otherwise
   // shoot out past the box.
   function strokeFace(g, points, stroke, width) {
-    g.beginPath(); points.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
-    g.strokeStyle = stroke; g.lineWidth = width; g.lineJoin = "round"; g.stroke();
+    g.strokeStyle = stroke; g.lineWidth = width; g.lineJoin = "round"; g.stroke(wayRound(points));
   }
 
   // ---- the seat and its listener, worked out as chairs.py does, by the graphics card. The armchair of
@@ -748,8 +834,10 @@ void main() {
   gl_FragColor = vec4(rgb * sum.a, sum.a);
 }`;
   const seat = { canvas: document.createElement("canvas"), gl: null, program: null, key: "", place: null, failed: false };
+  seat.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); seat.program = null; seat.key = ""; seat.lost = true; });
+  seat.canvas.addEventListener("webglcontextrestored", () => { seat.lost = false; });
   function seatReady() {
-    if (seat.program || seat.failed) return !!seat.program;
+    if (seat.program || seat.failed || seat.lost) return !!seat.program;
     try {
       const gl = seat.canvas.getContext("webgl", { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
       if (!gl) throw new Error("no WebGL");
@@ -840,11 +928,13 @@ void main() {
   // loud it is all over the room and where it comes from, phantom images between two speakers included.
   // In a film with objects a fog fills the room, or dots; in one without, a sheet or balls on the floor.
   // heat.js works it out exactly as the TV does, from what web.py adds to the moments for this page (the
-  // box paints nothing for it); it is drawn here in 3D, so that it is seen from any side.
+  // box paints nothing for it); it is drawn here in 3D, so that it is seen from any side, by the graphics
+  // card as the box draws it (heatlight.js). In the binaural view it is around the listener's head.
   const HEATS = { objects: ["fog", "dots"], flat: ["sheet", "balls"], colours: ["green", "weather", "custom", "neon"] };
   // The choices: the TV's (info.heat, and "Mixage d'origine" as Kodi's settings have it), followed, until
   // one is changed on this device; from then on this device's own, kept here, never sent anywhere, until
   // "Resynchroniser". Without "Mixage d'origine", the sound as the listener's speakers play it.
+  // Whether it is shown in place of the objects (render) goes by itself: chosen by the view's own menu (sceneMenu()).
   function tvHeat() { // the TV's: its settings as they are now, else as the film's news last had them
     const fixed = optionsFixed();
     if (!fixed || typeof option("heatmap") !== "boolean") return (net.info && net.info.heat) || {};
@@ -856,7 +946,7 @@ void main() {
   function heatChoice() {
     const tv = tvHeat();
     const original = typeof tv.original === "boolean" ? tv.original : !!(net.speakers && net.speakers.heat_original);
-    const from = heatOwn || { render: tv.on ? "heat" : "classic", objects: tv.objects, flat: tv.flat, colours: tv.colours, original };
+    const from = Object.assign({ render: tv.on ? "heat" : "classic", objects: tv.objects, flat: tv.flat, colours: tv.colours, original }, heatOwn);
     const first = { objects: "fog", flat: "sheet", colours: "weather" }; // as Kodi's settings have them at first
     const pick = (name, value) => (HEATS[name].includes(value) && (value !== "custom" || Heat.COLOURS.custom) ? value : first[name]);
     return { render: from.render === "heat" ? "heat" : "classic", objects: pick("objects", from.objects),
@@ -864,24 +954,26 @@ void main() {
       original: typeof from.original === "boolean" ? from.original : original };
   }
   // Without a graphics card, dots in place of the fog, balls in place of the sheet.
-  const drawable = (look) => (look === "fog" || look === "sheet") && !heatReady() ? (look === "fog" ? "dots" : "balls") : look;
+  const drawable = (look) => (look === "fog" || look === "sheet") && HeatLight.failed() ? (look === "fog" ? "dots" : "balls") : look;
   /** What this page asks web.py for in its address: its heat maps with objects and without, and whether
-   * as the listener's speakers play the film ("room") or the original mix ("mix"); "" for none. */
+   * as the listener's speakers play the film ("room") or the original mix ("mix"), as headphones do; "" for none. */
   function heatWant() {
     const c = heatChoice();
     return c.render === "heat" && typeof Heat !== "undefined"
-      ? drawable(c.objects) + "," + drawable(c.flat) + "," + (c.original ? "mix" : "room") : "";
+      ? drawable(c.objects) + "," + drawable(c.flat) + "," + (c.original || domeNow() ? "mix" : "room") : "";
   }
   /** The heat map's look now, null for the classic view. */
   function heatLook() {
     const c = heatChoice();
     if (c.render !== "heat" || net.idle || typeof Heat === "undefined" || !net.want) return null;
+    if (heatRun.failed !== HeatLight.failed()) { heatRun.failed = HeatLight.failed(); showHeat(); } // other looks are asked for then
     return drawable(net.objects ? c.objects : c.flat);
   }
 
   // -- brought from moment to moment, as web.py tells them
   const heatRun = { grid: typeof Heat !== "undefined" ? new Heat.Grid() : null, roomGrid: typeof Heat !== "undefined" ? new Heat.Grid() : null,
-    map: null, era: null, changed: false, tables: null, asking: false, askedAt: -1e9, cells: null, grow: 1, told: null, room: null };
+    map: null, era: null, told: null, room: null, failed: false,
+    places: null }; // in the room drawn: where each of the fog's sounds is, and the balls' squares
   function heatFeed(moments) { // the volumes they bring, for the floor: of today's speakers, of the listener's
     if (!heatRun.grid) return;
     for (const m of moments) { if (m.v) heatRun.grid.add(m.v); if (m.rv) heatRun.roomGrid.add(m.rv); }
@@ -896,260 +988,29 @@ void main() {
     if (heatRun.told !== net.heatRoom) { heatRun.told = net.heatRoom; heatRun.room = Heat.roomOf(net.heatRoom); }
     return heatRun.room;
   }
-  function heatTables() { // what each place along the walls does to each ball: the room drawn's, in its frame
-    if (heatRun.tables || heatRun.asking || performance.now() - heatRun.askedAt < 5000) return heatRun.tables;
-    heatRun.asking = true; heatRun.askedAt = performance.now();
-    const room = ROOM.name, framed = ROOM.frame, tall = ROOM.tall;
-    fetch("heat?v=" + encodeURIComponent(net.version || "") + "&room=" + encodeURIComponent(room) + "&frame=" + encodeURIComponent(framed)
-          + (tall ? "&tall=1" : ""))
-      .then((r) => r.json()).then((t) => {
-        if (room !== ROOM.name || framed !== ROOM.frame || tall !== ROOM.tall) return; // another room since: its own are asked for
-        heatRun.tables = t;
-        heatRun.cells = Heat.ballCells(t.depth, tvNear, WALLS); // up to the walls, in the TV's order, as its table has them
-        heatRun.grow = Heat.ballCell(WALLS) / Heat.BALL_CELL; // the balls as large as the squares are
-      }).catch(() => { /* asked again a little later */ }).finally(() => { heatRun.asking = false; });
-    return null;
-  }
-  function tvNear(x, y) { // scene.project's nearness, of a place on the floor
-    const [yaw, pitch] = VIEWS.tv;
-    const ahead = x * Math.sin(yaw) + y * DEPTH * Math.cos(yaw);
-    return DISTANCE / (DISTANCE + ahead * Math.cos(pitch) + LOOK_Z * Math.sin(pitch));
-  }
-  function heatAdvance(look, now) {
-    const run = heatRun, original = heatChoice().original, room = original ? Heat.TODAY : heatRoom();
+  function heatAdvance(look, now, domed) {
+    const run = heatRun, original = heatChoice().original, room = domed ? Heat.AROUND : original ? Heat.TODAY : heatRoom();
     if (!room) return null; // not told yet
     if (!run.map || run.map.look !== look || run.era !== net.era || run.map.room !== room) {
-      const tables = look === "balls" ? heatTables() : null;
-      if (look === "balls" && !tables) return null;
-      run.map = new Heat.Map(look, tables, original ? run.grid : run.roomGrid, room); run.era = net.era; run.changed = true;
+      run.map = new Heat.Map(look, room.listener ? run.roomGrid : run.grid, room); run.era = net.era;
     }
     const map = run.map;
     if (map.t !== null && now < map.t - 0.5) map.restart(); // back in the film
     for (const m of net.moments) {
       if (m.t > now + 1e-6) break;
       if (map.t !== null && m.t <= map.t + 1e-6) continue;
-      if (map.step(m)) run.changed = true;
+      map.step(m, !!(net.clock && net.clock.held));
     }
     return map;
   }
 
-  // -- the fog's air and the sheet's floor, from what heat.js has
-  const VOL_LOW = -90, VOL_STEP = 0.375; // dB of the first byte of the grid's picture, and from one to the next
-  let heatAir = null; // the fog's, of the room drawn: made when first seen (useRoom)
   function fan(x, y, fx, fy) { // make_heat.fan, in power; y in the room's units
-    const far = Math.hypot(fx, fy), along = (x * fx + y * fy) / far, off = Math.abs(x * fy - y * fx) / far;
+    const far = Math.hypot(fx, fy);
+    if (far < 0.01) return Math.exp(-(x * x + y * y) / 0.10); // the bass in headphones (heat.glsl)
+    const along = (x * fx + y * fy) / far, off = Math.abs(x * fy - y * fx) / far;
     const part = clamp(along / far, 0, 1), width = 0.10 + 0.32 * part * Math.min(1, far);
     const over = along > far ? along - far : along < 0 ? -along : 0;
     return Math.exp(-(off * off + over * over) / (width * width)) * 10 ** (-14 * (1 - part) ** 1.5 / 10);
-  }
-  const SHEET = [64, 80]; // the sheet's grid on the floor, up to the walls drawn (WALLS)
-  let fans = null; // of each place along the walls, on that grid: made again for other walls (useRoom)
-  function makeFans() {
-    const [nx, ny] = SHEET, cells = nx * ny, [wide, deep] = WALLS;
-    fans = new Float32Array(Heat.WALL * cells);
-    for (let w = 0; w < Heat.WALL; w++) {
-      const [fx, fy] = Heat.wall(w); // where the speakers are, whatever the frame
-      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        fans[w * cells + j * nx + i] = fan(-wide + (i + 0.5) * 2 * wide / nx, -deep + (j + 0.5) * 2 * deep / ny, fx, fy * DEPTH);
-      }
-    }
-  }
-  const heatField = { air: null, floor: null, madeAt: -1e9, stamp: 0 };
-  function heatFields(L, look, map) { // as often as the moments come, at most, or as one looks from elsewhere
-    const wall = performance.now();
-    if (look === "fog") {
-      // What is at ear height is half a cube high (scene.lifted), at the head's height in the high room.
-      if (!heatAir) heatAir = new Heat.Air(DEPTH, HEIGHT, BASE === null ? CUBES.glass.half / HEIGHT : BASE, ROOM.ear, WALLS);
-      if (heatAir.seenFrom(L.b.c)) { heatRun.changed = true; heatField.madeAt = -1e9; }
-    }
-    if (!heatRun.changed || wall - heatField.madeAt < 30) return;
-    heatRun.changed = false; heatField.madeAt = wall; heatField.stamp++;
-    if (look === "fog") {
-      heatField.air = heatAir.fill(map.levels, heatField.air || new Float32Array(Heat.GRID[0] * Heat.GRID[1] * Heat.GRID[2]));
-    } else if (look === "sheet" && map.weights) {
-      if (!fans) makeFans();
-      const cells = SHEET[0] * SHEET[1], out = heatField.floor || (heatField.floor = new Float32Array(cells));
-      out.fill(0);
-      map.weights.forEach((w, n) => { if (w > 1e-8) for (let c = 0; c < cells; c++) out[c] += w * fans[n * cells + c]; });
-    }
-  }
-
-  // -- drawn by the graphics card: the fog through the room, the sheet on its floor
-  const HEAT_VERTEX = "attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }";
-  const HEAT_COMMON = `
-precision highp float;
-uniform vec3 uC, uR, uU, uF, uBox;
-uniform vec2 uCentre;
-uniform float uScale, uFocal, uHigh, uMargin, uLow, uStep;
-uniform vec4 uInk[7];
-uniform float uSeen[7];
-vec3 rayOf() {
-  vec2 page = vec2(gl_FragCoord.x, uHigh - gl_FragCoord.y) / uScale;
-  return normalize(uF + uR * (page.x - uCentre.x) / uFocal - uU * (page.y - uCentre.y) / uFocal);
-}
-float decode(float code) { return code < 0.5 / 255.0 ? -200.0 : uLow + code * 255.0 * uStep; }
-vec4 ink(float db) {
-  for (int k = 0; k < 6; k++) {
-    if (db <= uInk[k + 1].a || k == 5) {
-      float part = clamp((db - uInk[k].a) / (uInk[k + 1].a - uInk[k].a), 0.0, 1.0);
-      return vec4(mix(uInk[k].rgb, uInk[k + 1].rgb, part), mix(uSeen[k], uSeen[k + 1], part));
-    }
-  }
-  return vec4(0.0);
-}`;
-  const told = (v) => v.toFixed(4); // a number as the graphics card's language has it
-  const fogShader = () => HEAT_COMMON + `
-uniform sampler2D uVol;
-uniform vec3 uGrid;
-uniform float uCross, uTime;
-float seenAt(float db) { // how opaque the fog is, by how loud (fog.SEEN)
-${Heat.FOG.SEEN.slice(1).map(([high, more], k) => { const [low, less] = Heat.FOG.SEEN[k]; return `  if (db <= ${told(high)}) return mix(${told(less)}, ${told(more)}, clamp((db - (${told(low)})) / ${told(high - low)}, 0.0, 1.0));`; }).join("\n")}
-  return ${told(Heat.FOG.SEEN[Heat.FOG.SEEN.length - 1][1])};
-}
-float hash(vec3 p) {
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return fract((p.x + p.y) * p.z) * 2.0 - 1.0;
-}
-float noise(vec3 x) {
-  vec3 i = floor(x), f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-             mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
-float smoke(vec3 p) { return noise(p) + 0.7 * noise(p * 2.03 + 11.0) + 0.45 * noise(p * 4.01 + 23.0); }
-float power(vec3 q) {
-  vec3 g = clamp((q + vec3(uBox.x, uBox.y, 0.0)) / vec3(2.0 * uBox.x, 2.0 * uBox.y, uBox.z) * uGrid - 0.5, vec3(0.0), uGrid - 1.0);
-  float k0 = floor(g.z), k1 = min(k0 + 1.0, uGrid.z - 1.0), wide = uGrid.x * uGrid.z, v = (g.y + 0.5) / uGrid.y;
-  float a = texture2D(uVol, vec2((k0 * uGrid.x + g.x + 0.5) / wide, v)).r;
-  float b = texture2D(uVol, vec2((k1 * uGrid.x + g.x + 0.5) / wide, v)).r;
-  float db = decode(mix(a, b, g.z - k0));
-  return db < -150.0 ? 0.0 : exp2(db * 0.33219281);
-}
-void main() {
-  vec3 ray = rayOf(), lo = vec3(-uBox.x, -uBox.y, 0.0), hi = uBox;
-  vec3 d = vec3(abs(ray.x) < 1e-6 ? 1e-6 : ray.x, abs(ray.y) < 1e-6 ? 1e-6 : ray.y, abs(ray.z) < 1e-6 ? 1e-6 : ray.z);
-  vec3 t0 = (lo - uMargin - uC) / d, t1 = (hi + uMargin - uC) / d;
-  vec3 near = min(t0, t1), far = max(t0, t1);
-  float enter = max(max(max(near.x, near.y), near.z), 0.0), leave = min(min(far.x, far.y), far.z);
-  if (leave <= enter) { gl_FragColor = vec4(0.0); return; }
-  float step = (leave - enter) / 28.0, sum = 0.0;
-  vec3 middle = vec3(0.0);
-  for (int k = 0; k < 28; k++) {
-    vec3 q = clamp(uC + ray * (enter + (float(k) + 0.5) * step), lo, hi);
-    float p = power(q);
-    sum += p; middle += p * q;
-  }
-  if (sum <= 0.0) { gl_FragColor = vec4(0.0); return; }
-  middle /= sum;
-  // How loud it is there (fog.Fog._fog), under a soft smoke that drifts and some tints: the louder,
-  // the thicker and the hotter, up the whole palette.
-  float level = min(3.0103 * log2(sum * step / uCross), -2.0);
-  float a = smoke(middle * 2.85 - vec3(0.23 * uTime, 0.0, 0.0));
-  float b = smoke(middle * 3.9 + vec3(0.21 * uTime, 5.0, 3.0) + 31.0);
-  float c = noise(middle * 8.0 + 47.0);
-  level += clamp(1.6 * a + 3.0, 0.0, 6.0) + clamp(1.6 * b + 3.0, 0.0, 6.0) + clamp(1.8 * c + 2.0, 0.0, 4.9) - 8.0;
-  level = ${told(Heat.FOG.CAP[0])} - ${told(Heat.FOG.CAP[1])} * log(1.0 + exp((${told(Heat.FOG.CAP[0])} - level) / ${told(Heat.FOG.CAP[1])}));
-  float alpha = seenAt(level);
-  alpha = alpha < ${told(Heat.FOG.CLEAR)} ? 0.0 : min(alpha, 0.88);
-  gl_FragColor = vec4(ink(level).rgb * alpha, alpha);
-}`;
-  const SHEET_SHADER = HEAT_COMMON + `
-uniform sampler2D uFloor;
-uniform vec2 uGrid;
-uniform float uLevel; // the height it lies at (scene.room_told's floor): the room's floor
-void main() {
-  vec3 ray = rayOf();
-  if (ray.z > -1e-4) { gl_FragColor = vec4(0.0); return; }
-  vec3 q = uC + ray * ((uLevel - uC.z) / ray.z);
-  if (abs(q.x) > uBox.x + uMargin || abs(q.y) > uBox.y + uMargin) { gl_FragColor = vec4(0.0); return; }
-  vec2 g = clamp((q.xy + uBox.xy) / (2.0 * uBox.xy) * uGrid, vec2(0.5), uGrid - 0.5);
-  float db = decode(texture2D(uFloor, g / uGrid).r);
-  if (db < uInk[0].a + 0.35) { gl_FragColor = vec4(0.0); return; }
-  vec4 seen = ink(min(db, uInk[6].a));
-  gl_FragColor = vec4(seen.rgb * seen.a, seen.a);
-}`;
-  const heatGl = { canvas: document.createElement("canvas"), gl: null, fog: null, sheet: null, failed: false, sent: -1 };
-  function heatReady() {
-    if (heatGl.gl || heatGl.failed) return !!heatGl.gl;
-    try {
-      const gl = heatGl.canvas.getContext("webgl", { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
-      if (!gl) throw new Error("no WebGL");
-      const make = (kind, text) => {
-        const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-        return s;
-      };
-      const program = (text) => {
-        const p = gl.createProgram(), places = new Map();
-        gl.attachShader(p, make(gl.VERTEX_SHADER, HEAT_VERTEX)); gl.attachShader(p, make(gl.FRAGMENT_SHADER, text));
-        gl.bindAttribLocation(p, 0, "a");
-        gl.linkProgram(p);
-        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-        const where = (name) => places.get(name) || places.set(name, gl.getUniformLocation(p, name)).get(name);
-        return { p, set: (name, ...v) => gl["uniform" + v.length + "f"](where(name), ...v), where };
-      };
-      const texture = () => {
-        const t = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, t);
-        for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
-        return t;
-      };
-      heatGl.fog = program(fogShader()); heatGl.sheet = program(SHEET_SHADER);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      heatGl.vol = texture(); heatGl.floor = texture();
-      heatGl.gl = gl;
-      return true;
-    } catch (e) {
-      console.warn("heat map:", e);
-      heatGl.failed = true;
-      return false;
-    }
-  }
-  function encoded(values, count) { // dB, a byte each, 0 being nothing
-    const bytes = new Uint8Array(count);
-    for (let c = 0; c < count; c++) {
-      const v = values[c];
-      if (v > 0) bytes[c] = clamp(Math.round((10 * Math.log10(v) - VOL_LOW) / VOL_STEP), 1, 255);
-    }
-    return bytes;
-  }
-  /** The fog or the sheet over the whole room, on a buffer smaller than the screen: they are soft. */
-  function heatPicture(L, w, h, look, colours, time) {
-    const gl = heatGl.gl, prog = look === "fog" ? heatGl.fog : heatGl.sheet;
-    const k = clamp(320 / Math.max(w, h), 0.2, 0.5), wide = Math.max(1, Math.round(w * k)), high = Math.max(1, Math.round(h * k));
-    if (heatGl.canvas.width !== wide || heatGl.canvas.height !== high) { heatGl.canvas.width = wide; heatGl.canvas.height = high; }
-    gl.viewport(0, 0, wide, high);
-    gl.useProgram(prog.p);
-    gl.activeTexture(gl.TEXTURE0);
-    const sent = look + heatField.stamp;
-    if (look === "fog") {
-      gl.bindTexture(gl.TEXTURE_2D, heatGl.vol);
-      const [nx, ny, nz] = Heat.GRID;
-      if (heatGl.sent !== sent) gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, nx * nz, ny, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, encoded(heatField.air, nx * ny * nz));
-      prog.set("uGrid", nx, ny, nz); prog.set("uCross", Heat.crossing); prog.set("uTime", time);
-      gl.uniform1i(prog.where("uVol"), 0);
-    } else {
-      gl.bindTexture(gl.TEXTURE_2D, heatGl.floor);
-      if (heatGl.sent !== sent) gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, SHEET[0], SHEET[1], 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, encoded(heatField.floor, SHEET[0] * SHEET[1]));
-      prog.set("uGrid", ...SHEET); prog.set("uLevel", ROOM.floor);
-      gl.uniform1i(prog.where("uFloor"), 0);
-    }
-    heatGl.sent = sent;
-    const b = L.b, stops = look === "sheet" ? Heat.flatStops(colours) : Heat.COLOURS[colours].slice();
-    while (stops.length < 7) { const [db, seen, c] = stops[stops.length - 1]; stops.push([db + 1, seen, c]); } // as many as uInk
-    prog.set("uC", ...b.c); prog.set("uR", ...b.r); prog.set("uU", ...b.u); prog.set("uF", ...b.f);
-    prog.set("uBox", ...WALLS); prog.set("uCentre", L.cx, L.cy); // the fog and the sheet up to the walls
-    prog.set("uScale", k); prog.set("uFocal", L.F); prog.set("uHigh", high);
-    prog.set("uMargin", 1.5 * DISTANCE / (L.F * k)); prog.set("uLow", VOL_LOW); prog.set("uStep", VOL_STEP);
-    gl.uniform4fv(prog.where("uInk"), stops.flatMap(([db, , c]) => [c[0] / 255, c[1] / 255, c[2] / 255, db]));
-    gl.uniform1fv(prog.where("uSeen"), stops.map(([, seen]) => seen));
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   function hull(points) { // the outline of these, round the outside
     const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -1159,7 +1020,7 @@ void main() {
     return lower.slice(0, -1).concat(upper.slice(0, -1));
   }
 
-  // -- the balls, as the TV draws them: a few pictures of each colour, made once
+  // -- without a graphics card: the balls, a few pictures of each colour, made once
   const heatSprites = new Map();
   function heatSprite(kind, colour, bright, lit) {
     const key = [kind, colour.map(Math.round).join(), bright.toFixed(2), lit.toFixed(2)].join("/");
@@ -1196,7 +1057,7 @@ void main() {
     heatSprites.set(key, s);
     return s;
   }
-  const stepLooks = new Map(); // made once: [colour, opacity, lit, radius in the room] of a step of a ball
+  const stepLooks = new Map(); // made once: [colour, opacity, lit, how much of its square] of a step of a ball
   function stepLook(kind, step, colours) {
     const key = kind + step + colours;
     let found = stepLooks.get(key);
@@ -1207,7 +1068,7 @@ void main() {
     const SIZES = [[-70, 0.17], [-52, 0.24], [-38, 0.34], [-30, 0.48], [-24, 0.68], [-15, 0.90], [-7, 1.0]];
     let j = 0;
     while (j < SIZES.length - 2 && level > SIZES[j + 1][0]) j++;
-    const radius = (SIZES[j][1] + (SIZES[j + 1][1] - SIZES[j][1]) * clamp((level - SIZES[j][0]) / (SIZES[j + 1][0] - SIZES[j][0]), 0, 1)) * Heat.BALL_CELL / 2;
+    const radius = (SIZES[j][1] + (SIZES[j + 1][1] - SIZES[j][1]) * clamp((level - SIZES[j][0]) / (SIZES[j + 1][0] - SIZES[j][0]), 0, 1)) / 2;
     found = [colour, opacity, lit, radius];
     stepLooks.set(key, found);
     return found;
@@ -1217,24 +1078,24 @@ void main() {
     g.globalAlpha = opacity;
     g.drawImage(sprite, x - r, y - r, 2 * r, 2 * r);
   }
-  // -- the comets (heat.Comets), as the TV draws them: of each object a layer of its own, where the brighter of
-  // two spots shows (as the TV's palette has it), then given to the room as light
+  // -- and the comets (heat.Comets): of each object a layer of its own, where the brighter of two spots
+  // shows, then given to the room as light: [[how far beyond the listener, what draws it]]
   const cometLayers = new Map(); // by object: [canvas, its context]
-  function drawComets(L, comets, colours, things) {
-    const C = Heat.COMETS, inks = new Map(), seen = new Set(), whole = (x) => Math.max(0, Math.round(x));
+  function plainComets(chains, colours, see) {
+    const C = Heat.COMETS, inks = new Map(), seen = new Set(), found = [], whole = (x) => Math.max(0, Math.round(x));
     const ink = (colour, bright) => { // as light: the colour of the TV's palette, as much as it is opaque
       const key = colour * 64 + bright;
-      let found = inks.get(key);
-      if (!found) {
+      let made = inks.get(key);
+      if (!made) {
         const [rgb, opacity] = Heat.cometInk(colours, colour, bright);
-        inks.set(key, found = "rgb(" + rgb.map((v) => Math.round(v * opacity)).join() + ")");
+        inks.set(key, made = "rgb(" + rgb.map((v) => Math.round(v * opacity)).join() + ")");
       }
-      return found;
+      return made;
     };
-    for (const [index, chain] of comets.chains()) {
-      const spots = chain.map(([x, y, z, wide, bright, colour, head]) => {
-        const [px, py, depth] = project(L, world(x, y, z, C.CUBE));
-        return { x: px, y: py, r: L.F * wide / depth, bright, colour, head, depth };
+    for (const [index, chain] of chains) {
+      const spots = chain.map(([x, y, z, wide, bright, level, head]) => {
+        const [px, py, near, deep] = see(x, y, z);
+        return { x: px, y: py, r: near * wide, bright: C.LEVELS * bright, colour: Heat.stepOf(level), head, deep };
       });
       const last = spots[spots.length - 1];
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -1285,45 +1146,75 @@ void main() {
         g.fillStyle = ink(last.colour, C.LEVELS);
         g.beginPath(); g.arc(last.x, last.y, Math.max(0.75, last.r * C.CORE), 0, 2 * Math.PI); g.fill();
       }
-      things.push({ depth: last.depth, draw: () => {
+      found.push([last.deep, (light) => {
         ctx.save();
-        ctx.globalCompositeOperation = "screen";
+        ctx.globalCompositeOperation = "screen"; ctx.globalAlpha = light;
         ctx.drawImage(canvas, 0, 0, cw, ch, x0, y0, cw / scale, ch / scale);
         ctx.restore();
-      } });
+      }]);
     }
     for (const index of [...cometLayers.keys()]) if (!seen.has(index)) cometLayers.delete(index);
+    return found;
   }
-  const pyRoundHalf = (x) => Math.max(0, Math.round(x));
-  /** The heat map instead of the speakers and objects: its layer now, under the seat; what stands in
-   * the room among the things, to be drawn as far back as each is. */
-  function drawHeat(L, look, now, state, things) {
-    if (now == null) return;
-    const map = heatAdvance(look, now);
-    if (!map || map.t === null) return;
-    const colours = heatChoice().colours;
-    if (look === "fog" || look === "sheet") {
-      if (look === "fog" ? !map.levels : !map.weights) return;
-      heatFields(L, look, map);
-      if (look === "fog" ? !heatField.air : !heatField.floor) return;
-      heatPicture(L, W, H, look, colours, now);
-      const corners = [], [wide, deep, high] = WALLS; // within the walls
-      for (const x of [-wide, wide]) for (const y of [-deep, deep]) for (const z of look === "fog" ? [0, high] : [ROOM.floor]) corners.push(project(L, [x, y, z]));
-      ctx.save();
-      ctx.beginPath();
-      hull(corners).forEach((p, k) => (k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-      ctx.closePath(); ctx.clip();
-      ctx.drawImage(heatGl.canvas, 0, 0, W, H);
-      ctx.restore();
-    } else if (look === "dots") { // the comets: the setting's name is from before them
-      if (map.comets.at !== null) drawComets(L, map.comets, colours, things);
-    } else if (map.steps && heatRun.cells) {
-      heatRun.cells.forEach(([x, y], b) => {
-        const [colour, opacity, lit, made] = stepLook("ball", map.steps[b], colours), radius = made * heatRun.grow, centre = [x, y, ROOM.floor + radius];
-        things.push({ depth: toEye(L.b, centre)[2], draw: () => { spriteAt(ctx, L, centre, radius, heatSprite("ball", colour, 1, lit), opacity); ctx.globalAlpha = 1; } });
-      });
+  /** The comets' heads at that film time: on their way from this moment to the next. */
+  function cometHeads(map, now) {
+    const next = net.moments.find((m) => m.t > now + 1e-6), told = next && next.t - map.t < 0.2 && next[map.key("d")], here = map.comets.heads;
+    if (!told || told.n) return here;
+    const w = clamp((now - map.t) / (next.t - map.t), 0, 1), later = new Map(told.h.map(([index, ...head]) => [index, head]));
+    return new Map([...here].map(([index, head]) => {
+      const to = later.get(index);
+      return [index, to && Math.hypot(to[0] - head[0], to[1] - head[1], to[2] - head[2]) <= Heat.COMETS.BREAK ? head.map((v, k) => v + (to[k] - v) * w) : head];
+    }));
+  }
+  /** The heat map instead of the speakers and objects, at that film time, in the room or in the binaural view (`domed`): what
+   * draws it in the page, as opaque as told, all of it or one of its halves: 0, what is beyond `middle` (how far from the eye
+   * that is), 1, what is before. null if there is nothing to be shown. `ears`: what headphones give then (dome.told). */
+  function heatDrawn(L, look, now, domed, middle, ears) {
+    const map = now == null ? null : heatAdvance(look, now, domed);
+    if (!map || map.t === null) return null;
+    const colours = heatChoice().colours, told = { look, when: now, stops: look === "sheet" || look === "balls" ? Heat.flatStops(colours) : Heat.COLOURS[colours] };
+    const deep = (p) => toEye(L.b, p)[2] - middle, B = heatRun.places || (heatRun.places = {
+      homes: Heat.FOG_PLACES.map((p) => world(...p, Heat.COMETS.CUBE)), cells: Heat.ballCells(DEPTH, () => 0, WALLS), square: Heat.ballCell(WALLS) });
+    if (look === "sheet" || look === "balls") {
+      if (!map.sources) return null;
+      const turns = ears && ears.r; // where the film's own channels are, if not at the usual places
+      told.sources = map.sources.map(([[x, y], power]) => { // on the walls, where the fans begin; or on the disc's edge
+        if (domed && !x && !y) return [0, 0, power]; // the bass
+        const [a, b] = domed ? Dome.heard(x, y, 0, turns) : [x, y], reach = (domed ? Math.hypot(a, b) : Math.max(Math.abs(a), Math.abs(b))) || 1;
+        return [a / reach, b / reach * (domed ? 1 : DEPTH), power];
+      }).sort((a, b) => b[2] - a[2]);
+      told.square = domed ? Dome.CELL : B.square;
+      const cells = (domed ? Dome.CELLS : B.cells).map(([x, y]) => [x, y, deep([x, y, 0])]).sort((a, b) => b[2] - a[2]);
+      told.cells = cells; told.half = cells.filter((cell) => cell[2] > 0).length;
+    } else if (look === "fog") {
+      if (!map.levels) return null;
+      told.powers = map.levels.map((level) => (level > Heat.SILENT_DB ? Heat.power(level) : 0));
+    } else if (map.comets.at === null) return null;
+    const see = (x, y, z) => { const p = domed ? Dome.around(x, y, z) : world(x, y, z, Heat.COMETS.CUBE), [px, py, depth] = project(L, p); return [px, py, L.F / depth, depth - middle]; };
+    const chains = look === "dots" ? map.comets.chains(now, cometHeads(map, now)) : null;
+    if (chains) told.comets = HeatLight.comets(chains, see);
+    const [wide, deepest, high] = WALLS, corners = [], ground = domed ? 0 : ROOM.floor; // within the walls
+    for (const x of [-wide, wide]) for (const y of [-deepest, deepest]) for (const z of look === "fog" ? [0, high] : [ground]) corners.push(project(L, [x, y, z]));
+    const at = { w: W, h: H, scale, L, domed, ground, box: domed ? [1, 1, 1] : WALLS, corners: domed ? null : hull(corners),
+      homes: domed ? heatAround || (heatAround = Heat.FOG_PLACES.map((p) => Dome.around(...p))) : B.homes, ear: [0, 0, domed ? 0 : ROOM.ear] };
+    if (HeatLight.begin(at, told)) return (half, light = 1) => HeatLight.draw(ctx, half, light);
+    if (!HeatLight.failed() || look === "fog") return null; // it is on its way; or another look is, from now on (heatLook)
+    if (look === "dots") {
+      const found = plainComets(chains, colours, see).sort((a, b) => b[0] - a[0]);
+      return (half, light = 1) => found.forEach(([beyond, paint]) => { if (beyond > 0 === !half) paint(light); });
     }
+    return (half, light = 1) => (half ? told.cells.slice(told.half) : told.cells.slice(0, told.half)).forEach(([x, y]) => {
+      const heard = told.sources.reduce((sum, [fx, fy, power]) => sum + power * fan(x, y, fx, fy), 1e-9);
+      const [colour, opacity, lit, part] = stepLook("ball", Heat.stepOf(10 * Math.log10(heard)), colours), radius = part * told.square;
+      spriteAt(ctx, L, [x, y, ground + radius], radius, heatSprite("ball", colour, 1, lit), opacity * light); ctx.globalAlpha = 1;
+    });
   }
+  let heatAround = null; // where each of the fog's sounds is, in the binaural view
+  /** How the headphones light up beside it: in its own colours (heatstage.DomeHeat). */
+  const heatHeard = (level) => {
+    const [opacity, colour] = Heat.look(null, level, Heat.flatStops(heatChoice().colours).map(([db, seen, c]) => [db, Math.max(seen, db > Heat.SILENT_DB ? 0.3 : 0), c]));
+    return [level > Heat.SILENT_DB ? opacity : 0, colour];
+  };
 
   // ---- drawing, every frame
   // What the cubes, subwoofers and lines draw on: the room's canvas, or for a moment the speaker
@@ -1333,11 +1224,11 @@ void main() {
   let W = 0, H = 0, scale = 1;
   function resize() {
     const box = canvas.getBoundingClientRect();
+    if (!box.width) return; // not in the view
     W = Math.max(1, box.width); H = Math.max(1, box.height);
     scale = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
     roomLayer.key = ""; seat.key = "";
-    centreWords(); // the logo may have another size now
   }
   new ResizeObserver(resize).observe(canvas);
 
@@ -1370,12 +1261,40 @@ void main() {
     return loading.shown ? 0 : clamp(1 - (loading.until - time) / LOADING_FADE, 0, 1);
   }
 
+  /** What is heard then, for the list, when the room is not drawn. */
+  function heardAt(state, time) {
+    if (!state) return [];
+    const peak = domeNow() || lookNow.mixed ? 1 : peakOf(layoutOf(lookNow));
+    return state.objects.filter((o) => o[4] > 0.004)
+      .map(([index, x, y, z, light, stir]) => [index, x, y, z / peak, light, tint(Math.round(z / peak * 40) / 40), moves(index, x, y, z, stir, time)]);
+  }
+  // While the film is paused, or none plays, nothing moves: drawn ten times a second is then enough for what one changes,
+  // and a tablet keeps its battery. As quick as ever as soon as anything is touched, told or turned.
+  const REST_EVERY = 100, STIRRED = 700; // ms
+  let stirred = 0, drawnLast = 0;
+  const stir = () => { stirred = performance.now(); };
+  for (const kind of ["pointerdown", "pointermove", "wheel", "keydown", "click", "resize", "focus"]) addEventListener(kind, stir, { capture: true, passive: true });
+  function rests(time) {
+    return (net.idle || !net.clock || net.clock.held) && !(options.peaks && falling) && !loading.shown && time > loading.until && !cam.glide && !aim.on
+      && time - cam.moved > STIRRED && time - stirred > STIRRED;
+  }
   function draw(time) {
-    // While the speaker layout window is over it, the room waits: nothing of it is seen.
-    if (layoutShown()) { requestAnimationFrame(draw); return; }
+    if (time - drawnLast < REST_EVERY && rests(time)) { requestAnimationFrame(draw); return; }
+    drawnLast = time;
+    // While the speaker layout window is over it, the room waits: nothing of it is seen. Nor does a view without any of it need it.
+    if (layoutShown() || !placed.size) { requestAnimationFrame(draw); return; }
+    if (Math.min(window.devicePixelRatio || 1, 2) !== scale) resize(); // on another display now
+    if (!placed.has("scene")) {
+      const now = drawnNow(), state = net.idle ? null : at(now);
+      showState(now, state, heardAt(state, time), time);
+      requestAnimationFrame(draw);
+      return;
+    }
     glide(time);
     if (!W) resize();
     useRoom(pageRoom()); // another since the last frame: drawn so from now on
+    useHome();
+    if (domeNow()) { drawDome(domeNow(), time); requestAnimationFrame(draw); return; }
     const L = lens(basis(cam.yaw, cam.pitch), W, H);
     drawRoom(L, W, H, scale);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1400,69 +1319,80 @@ void main() {
     }
     const kind = CUBES[info.cubes] || CUBES.glass, half = kind.half, size = kind.ball / UNIT;
     const floor = [], things = [], layout = layoutOf(info);
+    bases = [];
     const seatKind = info.seat_kind in SEATS || info.seat_kind === "none" ? info.seat_kind : "armchair";
     const seatLight = seatKind === "none" ? 0 : info.seat ?? 1, seatDepth = toEye(L.b, [0, 0.05, 0.2 - seatSink(seatKind)])[2];
     // A wide seat hides what is below a speaker in front of the listener: that is drawn before it.
     const hides = seatLight > 0 && seatKind in SEAT_HIDES ? SEAT_HIDES[seatKind] : null;
     // The heat map, in place of the objects and the speakers.
-    const look = heatLook(info);
-    if (look) drawHeat(L, look, now, state, things);
+    const look = heatLook();
+    const heat = look && heatDrawn(L, look, now, false, seatDepth);
+    if (heat && (look === "fog" || look === "sheet")) heat(0);
+    else if (heat) for (const half of [0, 1]) things.push({ depth: seatDepth + (half ? -0.002 : 0.002), draw: () => heat(half) });
 
     // The speakers, unless only the objects are wanted: where the listener has them.
     if (!info.alone && !look) {
+      const always = Boolean(info.always) && !(net.idle && !state); // when nothing plays, all are there, unlit
       layout.names.forEach((name, n) => {
         if (layout.kinds[n] === "sub") return;
-        const [x, y, z] = layout.places[n], centre = world(x, y, z, half);
+        const [x, y, z] = stood(layout.places[n]), centre = world(x, y, z, half);
         let [light, colour] = heard(state && state.levels ? state.levels[n] : null);
         if (!state) { light = net.idle ? 0.15 : 0; colour = DARK; }
         const depth = toEye(L.b, centre)[2];
-        // « Pieds des enceintes »: in the high room, its stand, as the TV has it: always there, silent or not
+        // « Enceintes au repos » shown: in grey, below its own colour, but one up high with multichannel sound
+        const rests = always && (z <= EAR || info.high !== false);
+        if (light <= 0 && !rests) return;
+        // « Pieds des enceintes »: in the high room, its stand, as the TV has it: seen while it is
         if (FLOATING && z <= EAR && (state || net.idle)) {
-          stand(things, floor, L, centre, half, size, info.stands, hides !== null && y > hides ? Math.max(depth + 0.031, seatDepth + 0.01) : depth + 0.031);
+          stand(things, L, centre, half, size, info.stands, hides !== null && y > hides ? Math.max(depth + 0.031, seatDepth + 0.01) : depth + 0.031);
         }
-        if (light <= 0) return;
-        const faces = cubeFaces(L, centre, half);
-        things.push({ depth: depth + 0.03, draw: () => cubeBack(faces, colour, light, info.cubes === "solid") });
-        things.push({ depth: depth - 0.03, draw: () => cubeFront(L, faces, colour, light, info.cubes === "solid") });
+        const faces = cubeFaces(L, centre, half), solid = info.cubes === "solid", [grey, faint] = REST[solid ? "solid" : "glass"];
+        if (light > 0) things.push({ depth: depth + 0.03, draw: () => cubeBack(faces, colour, light, solid) });
+        things.push({ depth: depth - 0.03, draw: () => {
+          if (rests) cubeFront(L, faces, grey, faint, solid);
+          if (light > 0) cubeFront(L, faces, colour, light, solid);
+        } });
         if (info.lines !== false && z > EAR && state) {
-          stem(things, L, centre, half, GREY, 1, hides !== null && y > hides ? Math.max(depth + 0.031, seatDepth + 0.01) : depth + 0.031);
+          stem(things, L, centre, half, GREY, 1, underStand(centre, hides !== null && y > hides ? Math.max(depth + 0.031, seatDepth + 0.01) : depth + 0.031));
           floor.push(() => shadow(L, centre, size, GREY, 1));
         }
       });
       // The subwoofers, each as loud as the bass: those at the back see-through, their driver toward the room.
-      // Silent, one is not seen, as a speaker is not; when nothing plays, the room shows it unlit.
-      if (info.bass) for (const n of layout.subs) {
+      // Silent, one is not seen, as a speaker is not, unless always shown; when nothing plays, the room shows it unlit.
+      if (info.bass || always) for (const n of layout.subs) {
         const [x, y] = layout.places[n], centre = world(x, y, 0, half, true), rear = y < 0;
         const [light, colour] = heard(state && state.levels ? state.levels[n] : null);
-        if (light <= 0 && !(net.idle && !state)) continue;
+        if (light <= 0 && !(net.idle && !state) && !always) continue;
         const faces = cubeFaces(L, centre, half);
         // on the floor in every room, its wave around it, unless « Onde des caissons » hides it
         if (info.wave !== false) floor.push(() => waves(L, centre, half, colour, light, rear));
-        things.push({ depth: toEye(L.b, centre)[2], draw: () => subwoofer(L, faces, centre, half, colour, light, rear, info.cubes !== "solid") });
+        things.push({ depth: toEye(L.b, centre)[2], draw: () => subwoofer(L, faces, centre, half, colour, light, rear, info.cubes !== "solid", always) });
       }
     }
     // The objects; with the heat map, only for their list.
-    const listed = [];
+    const listed = [], peak = lookNow.mixed ? 1 : peakOf(layout); // « Mixage d'origine »: as high as the film has them
     if (state) {
-      for (const [index, x, y, z, light, stir] of state.objects) {
-        if (light <= 0.004) continue;
-        const centre = world(x, y, z, half), colour = tint(Math.round(z * 40) / 40), depth = toEye(L.b, centre)[2];
-        // Moving: a step from where it was last seen still, or Kodi says it is on its way.
-        const still = stillAt.get(index);
-        if (!still || Math.hypot(x - still[0], y - still[1], z - still[2]) > 0.01 || (stir || 0) > 0.05) {
-          if (still) movedAt.set(index, time);
-          stillAt.set(index, [x, y, z]);
-        }
-        listed.push([index, x, y, z, light, colour, time - (movedAt.get(index) ?? -1e9) < MOVING_FOR]);
-        if (look) continue;
-        things.push({ depth, draw: () => sphere(L, centre, size, colour, light) });
+      const large = largeNow(state, info, look, false);
+      const put = (x, y, z, light, stir, tone = z / peak, left = 1) => { // left: how much of it is not in a sound that grows
+        const centre = world(x, y, z, half), colour = tint(Math.round(tone * 40) / 40), depth = toEye(L.b, centre)[2];
+        if (light * left > 0.004) things.push({ depth, draw: () => sphere(L, centre, size, colour, light * left) });
         // Its line to the floor and its shadow there: for all, for those on their way, or none. In the high
         // room those at ear height are up in the air too: each has its own.
-        const marks = info.marks || "all", strong = marks === "all" ? 1 : marks === "moving" ? stir || 0 : 0;
-        if ((z > EAR || FLOATING) && strong > 0.01) {
+        const marks = info.marks || "all", strong = left * (marks === "all" ? 1 : marks === "moving" ? stir || 0 : 0);
+        if (light > 0.004 && (z > EAR || FLOATING) && strong > 0.01) {
           stem(things, L, centre, 0.34 * size, colour, strong, depth + 0.001);
           floor.push(() => shadow(L, centre, size, colour, strong));
         }
+        return [depth, colour];
+      };
+      for (const [index, x, y, z, light, stir] of state.objects) {
+        if (light <= 0.004) continue;
+        listed.push([index, x, y, z / peak, light, tint(Math.round(z / peak * 40) / 40), moves(index, x, y, z, stir, time)]);
+        if (!look) put(x, y, z, light, stir, z / peak, large ? large.left(index) : 1);
+      }
+      if (large) { // its one ball, and its globe beyond all that is in it
+        const { place: [x, y, z], tone, light, stir, middle, reach, strong } = large, [depth, colour] = put(x, y, z, light, stir, tone);
+        things.push({ depth: Math.max(depth, toEye(L.b, middle)[2]) + 0.4, draw: () => globe(L, middle, reach, colour, strong) });
       }
     }
     // The seat, as far back as its middle; the radar on the floor, under all.
@@ -1480,6 +1410,7 @@ void main() {
       seatPaint = paint;
     }
     floor.forEach((f) => f());
+    bases.forEach((each) => base(L, each));
     things.sort((a, b) => b.depth - a.depth).forEach((t) => t.draw());
     if (ctx === fadeCtx) {
       // The seat was there all along, as it was; all else over it, as much as it has come in.
@@ -1494,6 +1425,71 @@ void main() {
 
     showState(now, state, listed, time);
     requestAnimationFrame(draw);
+  }
+
+  /** Whether that object moves: a step from where it was last seen still, or Kodi says it is on its way. */
+  function moves(index, x, y, z, stir, time) {
+    const still = stillAt.get(index);
+    if (!still || Math.hypot(x - still[0], y - still[1], z - still[2]) > 0.01 || (stir || 0) > 0.05) {
+      if (still) movedAt.set(index, time);
+      stillAt.set(index, [x, y, z]);
+    }
+    return time - (movedAt.get(index) ?? -1e9) < MOVING_FOR;
+  }
+  /** The binaural view (dome.js), as domestage.py has it: the objects around the listener, each with its shadow on the disc
+   * and its line down to it, between the light of the channels. */
+  function drawDome(dome, time) {
+    const L = lens(basis(cam.yaw, cam.pitch, 0), W, H, cam.zoom, Dome.FRAME), info = lookNow;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = blacks.room ? BACKGROUNDS.black : BACKGROUNDS.usual; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.lineCap = "round";
+    const now = drawnNow(), state = net.idle ? null : at(now), appear = loadingLook(net.connected && !net.idle && !state, time, L);
+    const look = heatLook(), ears = state && state.ears, heat = look && heatDrawn(L, look, now, true, Dome.DISTANCE, ears); // the heat map, in place of all that is heard
+    const listed = [], beyond = [], before = [], shadows = [], marks = info.marks || "all";
+    const large = state && largeNow(state, info, look, true);
+    const put = (centre, z, light, stir, left = 1) => {
+      const colour = tint(Math.round(z * 40) / 40), depth = Dome.ahead(L, centre);
+      if (light <= 0.004) return colour;
+      const strong = (marks === "all" ? 1 : marks === "moving" ? stir || 0 : 0) * left * appear * (1 - Dome.lying(L)), group = depth > 0 ? beyond : before;
+      const [px, py, near] = project(L, centre), foot = project(L, [centre[0], centre[1], 0]), edge = L.F * Dome.EDGE / near;
+      const across = foot[0] - px, down = foot[1] - py, long = Math.hypot(across, down); // its line, from wherever it is seen
+      if (strong > 0.01 && long > 1.1 * edge) {
+        shadows.push(() => shadow(L, centre, 2.5 * Dome.SHADOW, colour, strong));
+        const hidden = edge / long, start = [px + hidden * across, py + hidden * down]; // what is behind the ball is not drawn
+        const line = (from, to) => () => {
+          ctx.strokeStyle = rgba(colour, 0.38 * strong); ctx.lineWidth = 2 * L.F / Dome.FOCAL; ctx.lineCap = "butt";
+          ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(to[0], to[1]); ctx.stroke();
+          ctx.lineCap = "round";
+        };
+        // What the listener hides of it is drawn beyond them: from where it goes into them on, or all of it behind them (domestage.py).
+        const there = Dome.ahead(L, [centre[0], centre[1], 0]), crown = dome.listener > 0 ? Dome.crown(centre[0], centre[1], dome.headphones !== false) : 0;
+        const enters = project(L, [centre[0], centre[1], crown]);
+        if (depth > 0 || (there <= 0 && !crown)) group.push([depth + 1e-4, line(start, foot)]);
+        else if (crown && (enters[0] - start[0]) * across + (enters[1] - start[1]) * down > 0) {
+          before.push([depth + 1e-4, line(start, enters)]); beyond.push([there, line(enters, foot)]);
+        } else beyond.push([there, line(start, foot)]);
+      }
+      group.push([depth, () => sphere(L, centre, Dome.BALL, colour, light * left * appear)]);
+      return colour;
+    };
+    for (const [index, x, y, z, light, stir] of state ? state.objects : []) {
+      if (light <= 0.004) continue;
+      listed.push([index, x, y, z, light, tint(Math.round(z * 40) / 40), moves(index, x, y, z, stir, time)]);
+      if (!look) put(Dome.around(x, y, z), z, light, stir, large ? large.left(index) : 1);
+    }
+    if (large) {
+      const { place, tone, light, stir, middle, reach, strong } = large, colour = put(place, tone, light, stir);
+      beyond.push([Infinity, () => globe(L, middle, reach, colour, strong * appear)]);
+    }
+    const all = (group) => () => group.sort((a, b) => b[0] - a[0]).forEach((each) => each[1]());
+    const fine = time - cam.moved > 180 && !cam.glide, flat = look === "sheet";
+    Dome.draw(ctx, L, W, H, scale, fine, { look: dome.look, listener: dome.listener, sounds: ears && !look ? ears.c : [], bass: ears && !look ? ears.b : -100,
+      ears: ears ? ears.e : [-100, -100], heard: look ? heatHeard : (db) => lightOf(LAYERS.base, db), heardBass: (db) => lightOf(LAYERS.bass, db),
+      heardEars: look ? heatHeard : (db) => lightOf(LAYERS.phones, db), heights: LAYERS.height, headphones: dome.headphones, when: now || 0, appear },
+    { flat: () => (heat && flat ? heat(0, appear) : shadows.forEach((f) => f())), beyond: heat && !flat ? () => heat(0, appear) : all(beyond),
+      before: heat && !flat ? () => heat(1, appear) : all(before) });
+    showState(now, state, listed, time);
   }
 
   function cubeBack(faces, colour, light, solid) {
@@ -1516,9 +1512,74 @@ void main() {
     ctx.drawImage(ball(colour, wide * scale), x - wide / 2, y - wide / 2, wide, wide);
     ctx.globalAlpha = 1;
   }
+  /** The sound that grows, as it is drawn: null if there is none, « Taille des objets » is off, or a heat map is shown instead. */
+  function largeNow(state, info, look, dome) {
+    if (!state.large || !info.sizes || look || state.large.dome !== dome) return null;
+    const { n, parts } = state.large;
+    return { place: n.slice(0, 3), tone: n[3], light: n[4], stir: n[5], middle: n.slice(6, 9), reach: n[9], strong: n[10],
+      left: (index) => 1 - (parts.get(index) || 0) ** 2 }; // what is left of an object's own ball
+  }
+  // The globe's lines (swell.py's CIRCLES and UPRIGHT) on a ball 1 wide: [how opaque, its points]
+  const TURNS = 72, GLOBE_LINES = [-50, -25, 0, 25, 50].map((up) => [up ? 0.34 : 0.6, (a) => [Math.cos(up * Math.PI / 180) * Math.cos(a), Math.cos(up * Math.PI / 180) * Math.sin(a), Math.sin(up * Math.PI / 180)]])
+    .concat([0, 1, 2, 3, 4, 5].map((k) => [0.34, (a) => [Math.cos(a) * Math.cos(k * Math.PI / 6), Math.cos(a) * Math.sin(k * Math.PI / 6), Math.sin(a)]]))
+    .map(([light, of]) => [light, Array.from({ length: TURNS + 1 }, (_, k) => of(2 * Math.PI * k / TURNS))]);
+  /** The globe around a sound that grows, as globe.py draws it: a light body, its lines, those on its far side fainter, its edge. */
+  function globe(L, middle, reach, colour, strong) {
+    if (strong <= 0.004) return;
+    const eye = middle.map((v, k) => (L.b.c[k] - v) / reach), far = Math.hypot(...eye);
+    if (far <= 1.001) return; // seen from inside
+    const seen = (n) => project(L, n.map((v, k) => middle[k] + reach * v));
+    // Its edge: where the ways from the eye only touch it
+    const ahead = eye.map((v) => v / far), side = Math.hypot(ahead[0], ahead[1]) > 1e-6 ? [-ahead[1], ahead[0], 0] : [1, 0, 0], long = Math.hypot(...side);
+    const a = side.map((v) => v / long), b = [ahead[1] * a[2] - ahead[2] * a[1], ahead[2] * a[0] - ahead[0] * a[2], ahead[0] * a[1] - ahead[1] * a[0]];
+    const wide = Math.sqrt(1 - 1 / (far * far)), edge = Array.from({ length: TURNS }, (_, k) => {
+      const c = Math.cos(2 * Math.PI * k / TURNS) * wide, s = Math.sin(2 * Math.PI * k / TURNS) * wide;
+      return seen(ahead.map((v, i) => v / far + a[i] * c + b[i] * s));
+    });
+    const half = TURNS / 2, across = (k) => [0, 1].map((i) => (edge[k][i] - edge[k + half][i]) / 2), one = across(0), other = across(TURNS / 4);
+    const centre = [0, 1].map((i) => edge.reduce((sum, p) => sum + p[i], 0) / TURNS);
+    ctx.save();
+    ctx.lineJoin = "round"; ctx.lineCap = "butt";
+    const way = (points) => { ctx.beginPath(); points.forEach((p, k) => (k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); };
+    way(edge);
+    ctx.save();
+    ctx.transform(one[0], one[1], other[0], other[1], centre[0], centre[1]);
+    const body = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [at, v] of [[0, 0.05], [0.8, 0.07], [1, 0.1]]) body.addColorStop(at, rgba(colour, v * strong));
+    ctx.fillStyle = body; ctx.fill();
+    ctx.restore();
+    const paths = new Map(); // of the lines as opaque: all at once
+    for (const [light, points] of GLOBE_LINES) {
+      let last = null;
+      const places = points.map(seen);
+      for (let k = 0; k < TURNS; k++) {
+        const [p, q] = [points[k], points[k + 1]], near = p.reduce((sum, v, i) => sum + (v + q[i]) / 2 * eye[i], 0) > 1;
+        const v = light * (near ? 1 : 0.3);
+        if (!paths.has(v)) paths.set(v, new Path2D());
+        const path = paths.get(v);
+        if (last !== v) path.moveTo(places[k][0], places[k][1]);
+        path.lineTo(places[k + 1][0], places[k + 1][1]);
+        last = v;
+      }
+    }
+    ctx.lineWidth = 1.1 * L.lw;
+    for (const [v, path] of [...paths].sort((x, y) => x[0] - y[0])) { ctx.strokeStyle = rgba(colour, v * strong); ctx.stroke(path); }
+    way(edge);
+    ctx.strokeStyle = rgba(colour, 0.5 * strong); ctx.lineWidth = L.lw; ctx.stroke();
+    ctx.restore();
+  }
+  let bases = []; // of the stands in the frame being drawn: { x, y, rim, depth }
+  const baseAt = ([x, y]) => bases.find((each) => Math.hypot(x - each.x, y - each.y) < BASE_ROUND);
+  /** How far back the line of a speaker up high is drawn: behind the stand right below it. */
+  const underStand = (centre, depth) => { const at = baseAt(centre); return at ? Math.max(depth, at.depth + 0.001) : depth; };
+  /** The two ends of a line from `below` that middle down to the floor, or to the base there; within the walls. */
+  function ends(L, centre, below, inside) {
+    const x = clamp(centre[0], inside - WALLS[0], WALLS[0] - inside), y = clamp(centre[1], inside - WALLS[1], WALLS[1] - inside);
+    return [project(L, [x, y, centre[2] - below]), project(L, [x, y, baseAt(centre) ? BASE_THICK : 0])];
+  }
   function stem(things, L, centre, below, colour, strong, depth) {
     things.push({ depth, draw: () => {
-      const top = project(L, [centre[0], centre[1], centre[2] - below]), foot = project(L, [centre[0], centre[1], 0]);
+      const [top, foot] = ends(L, centre, below, LINE_IN);
       if (top[1] >= foot[1] - 1) return;
       ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(foot[0], foot[1]);
       ctx.strokeStyle = rgba(colour, STEM_LIGHT * strong); ctx.lineWidth = 1.6 * L.lw; ctx.stroke();
@@ -1531,44 +1592,81 @@ void main() {
   });
   function bar(things, L, centre, below, size, depth) {
     things.push({ depth, draw: () => {
-      const top = project(L, [centre[0], centre[1], centre[2] - below]), foot = project(L, [centre[0], centre[1], 0]);
-      const dx = foot[0] - top[0], dy = foot[1] - top[1], long = Math.hypot(dx, dy);
-      if (dy <= 1) return;
-      const half = (end) => L.F * size * 0.8 * STAND_WIDTH / end[2] / 2, a = half(top), b = half(foot);
-      const nx = dy / long, ny = -dx / long; // across it, to the right
-      const mx = (top[0] + foot[0]) / 2, my = (top[1] + foot[1]) / 2, m = (a + b) / 2;
-      const g = ctx.createLinearGradient(mx - nx * m, my - ny * m, mx + nx * m, my + ny * m);
-      for (const [at, colour] of STAND_STOPS) g.addColorStop(at, colour);
-      ctx.beginPath();
-      ctx.moveTo(top[0] - nx * a, top[1] - ny * a); ctx.lineTo(top[0] + nx * a, top[1] + ny * a);
-      ctx.lineTo(foot[0] + nx * b, foot[1] + ny * b); ctx.lineTo(foot[0] - nx * b, foot[1] - ny * b);
-      ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+      const it = still(L, 2, centre, below + 100 * size, () => barOf(L, centre, below, size));
+      if (it) { ctx.fillStyle = it.fill; ctx.fill(it.way); }
     } });
   }
-  // A speaker's stand (« Pieds des enceintes »): dark, a thin bar, its shadow black; light, as the line below one up
-  // high; none. From an add-on before the choice, true is "dark" and false "none".
-  function stand(things, floor, L, centre, half, size, chosen, depth) {
+  function barOf(L, centre, below, size) {
+    const [top, foot] = ends(L, centre, below, STAND_IN);
+    const dx = foot[0] - top[0], dy = foot[1] - top[1], long = Math.hypot(dx, dy);
+    if (dy <= 1) return null;
+    const half = (end) => L.F * size * 0.8 * STAND_WIDTH / end[2] / 2, a = half(top), b = half(foot);
+    const nx = dy / long, ny = -dx / long; // across it, to the right
+    const mx = (top[0] + foot[0]) / 2, my = (top[1] + foot[1]) / 2, m = (a + b) / 2;
+    const fill = ctx.createLinearGradient(mx - nx * m, my - ny * m, mx + nx * m, my + ny * m), way = new Path2D();
+    for (const [at, colour] of STAND_STOPS) fill.addColorStop(at, colour);
+    way.moveTo(top[0] - nx * a, top[1] - ny * a); way.lineTo(top[0] + nx * a, top[1] + ny * a);
+    way.lineTo(foot[0] + nx * b, foot[1] + ny * b); way.lineTo(foot[0] - nx * b, foot[1] - ny * b);
+    way.closePath();
+    return { fill, way };
+  }
+  // A speaker's stand (« Pieds des enceintes »): dark, a thin bar; light, as the line below one up high; none. On its
+  // base, drawn over what else is on the floor. From an add-on before the choice, true is "dark" and false "none".
+  function stand(things, L, centre, half, size, chosen, depth) {
     const style = chosen === false ? "none" : STANDS.includes(chosen) ? chosen : "dark";
     if (style === "none") return;
-    const dark = style === "dark";
-    if (dark) bar(things, L, centre, half, size, depth);
+    bases.push({ x: centre[0], y: centre[1], rim: BASE_RIM[style], depth });
+    if (style === "dark") bar(things, L, centre, half, size, depth);
     else stem(things, L, centre, half, GREY, 1, depth);
-    floor.push(() => shadow(L, centre, size, dark ? [0, 0, 0] : GREY, dark ? STAND_SHADOW / SHADOW_LIGHT : 1));
+  }
+  /** A stand's base: what the walls leave of a flat round plate. */
+  function base(L, { x, y, rim }) {
+    still(L, 3, [x, y, 0], 0, () => baseWay(L, x, y)).forEach(([way, part]) => { ctx.fillStyle = rgba(rim.map((c) => c * part), 1); ctx.fill(way); });
+  }
+  function baseWay(L, x, y) {
+    const outline = (less, up) => DISC.map(([a, b]) => project(L, [
+      clamp(x + (BASE_ROUND - less) * a, less - WALLS[0], WALLS[0] - less),
+      clamp(y + (BASE_ROUND - less) * b, less - WALLS[1], WALLS[1] - less), up]));
+    const face = outline(0, BASE_THICK);
+    return [[hull(outline(0, 0).concat(face)), BASE_SIDE], [face, 1], [outline(RIM_WIDE, BASE_THICK), BASE_TOP]].map(([points, part]) => {
+      const way = new Path2D();
+      points.forEach((p, k) => { if (k) way.lineTo(p[0], p[1]); else way.moveTo(p[0], p[1]); });
+      way.closePath();
+      return [way, part];
+    });
   }
   // The light below a line on the floor, as the TV's shadow.png: 0.8 of the ball across, as bright as
   // (1 - r) ^ 1.2 from its middle out.
+  const DISC = Array.from({ length: 72 }, (_, k) => [Math.sin(k * Math.PI / 36), Math.cos(k * Math.PI / 36)]);
   const SHADOW_STOPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((r) => [r, Math.pow(1 - r, 1.2)]);
+  const shadowFills = new Map(), ROUND = new Path2D(); // the light of each colour, 1 wide; and what is within that
+  ROUND.arc(0, 0, 1, 0, 2 * Math.PI);
+  function shadowFill(colour) {
+    const key = colour[0] * 65536 + colour[1] * 256 + colour[2];
+    let fill = shadowFills.get(key);
+    if (!fill) {
+      fill = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      for (const [at, part] of SHADOW_STOPS) fill.addColorStop(at, rgba(colour, SHADOW_LIGHT * part));
+      if (shadowFills.size > 200) shadowFills.clear();
+      shadowFills.set(key, fill);
+    }
+    return fill;
+  }
   function shadow(L, centre, size, colour, strong) {
     const r = size * 0.4, c = project(L, [centre[0], centre[1], 0]);
     const ex = project(L, [centre[0] + r, centre[1], 0]), ey = project(L, [centre[0], centre[1] + r, 0]);
     ctx.save();
+    const [wide, deep] = WALLS, dome = domeNow(); // it lies on the floor, or on the binaural view's disc: nothing of it beyond
+    if (dome ? Math.hypot(centre[0], centre[1]) + r > 0.99 : Math.abs(centre[0]) + r > wide || Math.abs(centre[1]) + r > deep) {
+      ctx.clip(wayRound(still(L, 4, [wide, deep, 0], dome ? 1 : 0, () => (dome ? DISC : [[-wide, -deep], [-wide, deep], [wide, deep], [wide, -deep]]).map(([x, y]) => project(L, [x, y, 0])))));
+    }
     ctx.transform(ex[0] - c[0], ex[1] - c[1], ey[0] - c[0], ey[1] - c[1], c[0], c[1]);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1), a = SHADOW_LIGHT * strong;
-    for (const [at, part] of SHADOW_STOPS) g.addColorStop(at, rgba(colour, a * part));
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 2 * Math.PI); ctx.fill();
+    ctx.globalAlpha *= clamp(strong, 0, 1);
+    ctx.fillStyle = shadowFill(colour); ctx.fill(ROUND);
     ctx.restore();
   }
-  function circle(L, centre, half, radius, y) { // on the face of the box towards the seat
+  const circle = (L, centre, half, radius, y) => still(L, 5, [centre[0], y, centre[2]], half + 100 * radius, () => circleOf(L, centre, half, radius, y));
+  function circleOf(L, centre, half, radius, y) { // on the face of the box towards the seat
     const out = [];
     for (let k = 0; k < 36; k++) {
       const a = (2 * Math.PI * k) / 36;
@@ -1584,7 +1682,7 @@ void main() {
   const VEIL = 0.65, BOX_EDGE = [150, 157, 170], GLASS_EDGE = [176, 182, 194], GLASS_FAR = [170, 176, 188];
   const GLASS_LIGHT = { 2: 1, 1: 0.86, 0: 0.6 }; // of each face, as GLASS_SHADES
   const GLASS_SHADES = { 2: [150, 156, 168], 1: [129, 134, 144], 0: [90, 94, 101] };
-  function subwoofer(L, faces, centre, half, colour, light, rear, glass) {
+  function subwoofer(L, faces, centre, half, colour, light, rear, glass, rests) {
     const shades = { 2: [74, 77, 83], 1: [50, 52, 56], 0: [34, 35, 38] };
     const room = rear ? 3 : 2, y = centre[1] + (rear ? half : -half); // the face toward the room
     const rings = [[0.78, [70, 74, 82]], [0.62, [20, 22, 27]], [0.56, [38, 40, 46]], [0.24, [66, 70, 78]]];
@@ -1609,12 +1707,15 @@ void main() {
       for (const k of NEAR) if (faces[k].facing) fillFace(ctx, faces[k].points, rgba(GLASS_SHADES[FACES[k][0]], 0.10));
       if (faces[room].facing) { driver(true, 0.55, GLASS_EDGE, 0.35); lit(1); }
       for (const k of NEAR) if (faces[k].facing) strokeFace(ctx, faces[k].points, rgba(GLASS_EDGE, 0.45), 0.5 * L.lw);
-      if (light <= 0) return;
-      for (const k of FAR) if (!faces[k].facing) strokeFace(ctx, faces[k].points, rgba(colour, 0.22 * light), 0.45 * L.lw);
-      for (const k of NEAR) {
-        if (!faces[k].facing) continue;
-        fillFace(ctx, faces[k].points, rgba(colour.map((v) => v * GLASS_LIGHT[FACES[k][0]]), 0.10 * light));
-        strokeFace(ctx, faces[k].points, rgba(colour, 0.9 * light), 0.5 * L.lw);
+      // « Enceintes au repos » shown: its edges in grey, below those of the bass
+      for (const [tint, strong] of [[REST.glass[0], rests ? REST_EDGES : 0], [colour, light]]) {
+        if (strong <= 0) continue;
+        for (const k of FAR) if (!faces[k].facing) strokeFace(ctx, faces[k].points, rgba(tint, 0.22 * strong), 0.45 * L.lw);
+        for (const k of NEAR) {
+          if (!faces[k].facing) continue;
+          fillFace(ctx, faces[k].points, rgba(tint.map((v) => v * GLASS_LIGHT[FACES[k][0]]), 0.10 * strong));
+          strokeFace(ctx, faces[k].points, rgba(tint, 0.9 * strong), 0.5 * L.lw);
+        }
       }
       return;
     }
@@ -1649,14 +1750,17 @@ void main() {
   function waves(L, centre, half, colour, light, rear) { // on the floor, toward the room
     if (light <= 0) return;
     for (const [radius, strong, width] of [[0.135, 0.95, 1.2], [0.195, 0.68, 1.1], [0.255, 0.42, 1.0]]) {
-      ctx.beginPath();
-      for (let k = 0; k <= 48; k++) {
-        const a = (rear ? 0 : Math.PI) + (Math.PI * k) / 48;
-        const p = project(L, [centre[0] + radius * Math.cos(a), centre[1] + radius * Math.sin(a), 0.002]);
-        k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]);
-      }
-      ctx.strokeStyle = rgba(colour, strong * light * 0.16); ctx.lineWidth = 2.6 * width * L.lw; ctx.stroke();
-      ctx.strokeStyle = rgba(colour, strong * light); ctx.lineWidth = width * L.lw; ctx.stroke();
+      const way = still(L, 6, [centre[0], centre[1], radius], rear ? 1 : 0, () => {
+        const made = new Path2D();
+        for (let k = 0; k <= 48; k++) {
+          const a = (rear ? 0 : Math.PI) + (Math.PI * k) / 48;
+          const p = project(L, [centre[0] + radius * Math.cos(a), centre[1] + radius * Math.sin(a), 0.002]);
+          k ? made.lineTo(p[0], p[1]) : made.moveTo(p[0], p[1]);
+        }
+        return made;
+      });
+      ctx.strokeStyle = rgba(colour, strong * light * 0.16); ctx.lineWidth = 2.6 * width * L.lw; ctx.stroke(way);
+      ctx.strokeStyle = rgba(colour, strong * light); ctx.lineWidth = width * L.lw; ctx.stroke(way);
     }
   }
 
@@ -1671,12 +1775,9 @@ void main() {
   meterScale.innerHTML = '<div class="ticks">' + LEVELS.map((db) => '<span style="top:' + (db / FOOT * 100) + '%">'
     + String(db).replace("-", "−") + "</span>").join("") + '</div><div class="name">dB</div>';
   $("meters").appendChild(meterScale);
-  // Their title: Kodi's word for speakers, in its language (web.speakers_fixed), then the 7.1.4.
+  // Beside their title, the 7.1.4.
   let metersText = "";
-  function titleMeters() {
-    const word = net.speakers ? net.speakers.words.meters || "" : "";
-    $("meters-title").textContent = [word, metersText].filter(Boolean).join(" ") || " ";
-  }
+  function titleMeters() { if (heads.meters) setText(heads.meters.small, domeNow() ? "" : metersText); }
   function makeMeters(layout) {
     const key = JSON.stringify([layout.text, layout.meters, layout.subs]);
     if (key === meterKey) return;
@@ -1708,25 +1809,18 @@ void main() {
     fitMeters();
     notch();
   }
-  // The meters' box is as wide as its bars need: never wider bars than when twelve fill it; with fewer
-  // it gets narrower and stays against the room (the screen's edge over the room), with more they get
-  // narrower. Their names get a little smaller, should they not fit under them (as on the TV).
-  const NAME_FILL = 0.88; // of the room from one bar to the next: a little space is left between two names
+  // The bars share the width of their module, none wider than BAR; fewer of them stand in its middle. Their names get a little
+  // smaller, should they not fit under them (as on the TV).
+  const NAME_FILL = 0.88, BAR = 56; // of the room from one bar to the next: a little space is left between two names
+  const measure = document.createElement("canvas").getContext("2d");
   function fitMeters() {
-    const box = $("meters"), section = box.parentNode, count = meterOf.length;
-    const names = [...box.querySelectorAll(".meter .name")];
-    box.style.width = ""; section.style.width = "";
+    const box = $("meters"), count = meterOf.length, names = [...box.querySelectorAll(".meter .name")];
+    box.style.width = "";
     names.forEach((n) => { n.style.fontSize = ""; n.style.lineHeight = ""; });
     const wide = box.clientWidth;
     if (!count || !wide) return; // not shown: done again when it is
-    const gap = parseFloat(getComputedStyle(box).columnGap) || 0, scale = meterScale.offsetWidth;
-    const most = (wide - scale - 12 * gap) / 12; // a bar, when twelve fill the box
-    if (count < 12) {
-      const need = scale + count * (most + gap), less = wide - need;
-      box.style.width = need.toFixed(2) + "px";
-      // Over the room the box is a box of its own: narrower too. On the page it shares its column.
-      if ($("app").classList.contains("full")) section.style.width = (section.offsetWidth - less).toFixed(2) + "px";
-    }
+    const gap = parseFloat(getComputedStyle(box).columnGap) || 0, need = meterScale.offsetWidth + count * (BAR + gap);
+    if (need < wide) box.style.width = need + "px";
     const meter = box.querySelector(".meter");
     if (!meter || !names.length) return;
     const style = getComputedStyle(names[0]), size = parseFloat(style.fontSize);
@@ -1747,6 +1841,7 @@ void main() {
     const box = bar.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     const k = box.height / tall * dpr; // screen pixels to one of the page, the meters' own size in full screen included
     const high = Math.round(tall * k), gap = Math.max(1, Math.round(2 * k));
+    if (notch.high !== high || notch.each !== k) { notch.high = high; notch.each = k; for (const p of peaks) p.shown = null; }
     // The browser paints the notches from the foot put on the nearest row of the screen, so each edge
     // counted from there falls between two rows.
     const foot = Math.round(box.bottom * dpr);
@@ -1771,49 +1866,50 @@ void main() {
     $("meters").style.setProperty("--mark", (gap / k).toFixed(3) + "px");
     tickSpans.forEach((s, i) => { s.style.top = tops[i]; });
   }
+  notch.high = 0; notch.each = 1; // how many rows of the screen a bar has, and how many to a pixel of the page
   const barWatch = new ResizeObserver(() => notch());
   addEventListener("resize", notch); // the screen's pixels change with the zoom
   addEventListener("scroll", notch, { capture: true, passive: true }); // and the bars may then stand between two
-  // Their box is fitted again when what holds it changes size (another screen, full screen or not).
-  new ResizeObserver(() => { fitMeters(); notch(); }).observe($("side"));
   // The loudest of late: up at once with the sound, a second there, then down 15 dB a second.
   const PEAK_HOLD = 1, PEAK_FALL = 15;
   let peaks = [];
-  let peaksAt = 0;
+  let peaksAt = 0, falling = false; // whether one of them is above its level: it comes down, or is about to
   function showPeaks(levels) {
     const wall = performance.now() / 1000, gone = clamp(wall - peaksAt, 0, 0.25);
-    peaksAt = wall;
+    peaksAt = wall; falling = false;
     for (let n = 0; n < meterOf.length; n++) {
       const level = levels && levels[meterOf[n]] != null ? levels[meterOf[n]] : -100, p = peaks[n];
       if (level >= p.db) { p.db = level; p.at = wall; }
       else if (wall - p.at > PEAK_HOLD) p.db = Math.max(level, p.db - PEAK_FALL * gone);
-      const top = p.db > FOOT ? (clamp(1 - p.db / FOOT, 0, 1) * 100).toFixed(2) : null;
-      const shade = top ? rgba(heard(p.db)[1], 0.28) : "";
-      if (p.shown === top + shade) continue;
-      p.shown = top + shade;
-      meterShades[n].style.height = top ? top + "%" : "0";
-      meterShades[n].style.background = shade;
-      meterPeaks[n].style.display = top ? "block" : "none";
-      if (top) meterPeaks[n].style.bottom = "calc(" + top + "% - 2px)";
+      const db = Math.max(FOOT, p.db);
+      if (db > level && db > FOOT) falling = true;
+      if (p.shown === db) continue;
+      p.shown = db;
+      const part = clamp(1 - db / FOOT, 0, 1), shade = meterShades[n].style;
+      shade.transform = "scaleY(" + part.toFixed(4) + ")";
+      if (part) shade.background = rgba(heard(db)[1], 0.28);
+      meterPeaks[n].style.visibility = part ? "visible" : "hidden";
+      if (part) meterPeaks[n].style.transform = "translateY(" + (Math.round((1 - part) * notch.high) / notch.each).toFixed(3) + "px)"; // on whole rows of the screen: else it is blurred
     }
   }
-  // Choices kept on this device, all on at first but the notches: for the meters the notches, the loudest of
-  // late and, over the room, the channels' names; the room locked, which then turns only with the view
-  // buttons; and the play bar under the room.
-  const options = { notches: false, peaks: true, names: true, lock: true, play: true };
+  // Choices kept on this device, all on at first but the notches: for the meters the notches and the loudest of late; the
+  // room locked, which then turns only with its view buttons; and the play bar of the modules (transport.js).
+  const options = { notches: false, peaks: true, lock: true, play: true };
   for (const name in options) {
     try { const kept = localStorage.getItem("spatialvision." + name); if (kept !== null) options[name] = kept !== "0"; } catch (e) { /* as by default */ }
-    document.querySelectorAll(".switch.option-" + name).forEach((s) => s.addEventListener("click", () => {
-      options[name] = !options[name];
-      try { localStorage.setItem("spatialvision." + name, options[name] ? "1" : "0"); } catch (e) { /* for now only */ }
-      showOptions();
-    }));
+    document.querySelectorAll(".switch.option-" + name).forEach((s) => s.addEventListener("click", () => turnOption(name)));
+  }
+  function turnOption(name) {
+    options[name] = !options[name];
+    try { localStorage.setItem("spatialvision." + name, options[name] ? "1" : "0"); } catch (e) { /* for now only */ }
+    showOptions();
   }
   function showOptions() {
     for (const name in options) {
       document.documentElement.classList.toggle("no-" + name, !options[name]);
       document.querySelectorAll(".switch.option-" + name).forEach((s) => s.classList.toggle("on", options[name]));
     }
+    Page.tell("look");
   }
   showOptions();
   // The heat map's choices (see heatChoice): changing one here makes all of them this device's own.
@@ -1824,8 +1920,6 @@ void main() {
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     });
-    $("heat-choices").hidden = c.render !== "heat";
-    $("heat-off").hidden = c.render === "heat";
     showPalettes(c);
     const kind = net.idle ? null : net.objects ? "objects" : "flat"; // the style of the film now playing
     document.querySelectorAll("#heat-choices .choice[data-for]").forEach((d) => d.classList.toggle("now", c.render === "heat" && d.dataset.for === kind));
@@ -1844,29 +1938,31 @@ void main() {
       original.setAttribute("aria-checked", String(c.original));
     }
     original.hidden = !(said && said[0]);
-    $("heat-own").hidden = !heatOwn;
-    $("heat-tv-hint").hidden = !!heatOwn;
-    if (net.source && heatWant() !== net.want) listenAgain(); // web.py then works out what the new ones need
+    const own = !!heatOwn && Object.keys(heatOwn).some((name) => name !== "render"); // its looks are this device's
+    $("heat-own").hidden = !own;
+    $("heat-tv-hint").hidden = own;
+    if (net.source && wanted() !== net.want) listenAgain(); // web.py then works out what the new ones need
   }
-  function chooseHeat(name, value) { // from now on this device's own choices
-    heatOwn = Object.assign(heatChoice(), { [name]: value });
-    try { localStorage.setItem("spatialvision.heat", JSON.stringify(heatOwn)); } catch (e) { /* for now only */ }
+  function keepHeat(own) {
+    heatOwn = own;
+    try { if (own) localStorage.setItem("spatialvision.heat", JSON.stringify(own)); else localStorage.removeItem("spatialvision.heat"); } catch (e) { /* for now only */ }
     showHeat();
+  }
+  const shownHere = () => (heatOwn && heatOwn.render ? { render: heatOwn.render } : null); // whether it is shown, if this device chose
+  function chooseHeat(name, value) { // from now on this device's own choices: whether it is shown, or all of its looks
+    if (name === "render") { keepHeat(Object.assign({}, heatOwn, { render: value })); return; }
+    const { render, ...looks } = heatChoice();
+    keepHeat(Object.assign(looks, { [name]: value }, shownHere()));
   }
   document.querySelectorAll("[data-heat]").forEach((b) => b.addEventListener("click", () => chooseHeat(b.dataset.heat, b.dataset.value)));
   onSwitch($("heat-original"), () => chooseHeat("original", !heatChoice().original));
-  function heatAsTv() { // this device's own choices are forgotten: the TV's again
-    heatOwn = null;
-    try { localStorage.removeItem("spatialvision.heat"); } catch (e) { /* for now only */ }
-    showHeat();
-  }
+  const heatAsTv = () => keepHeat(shownHere()); // this device's own looks are forgotten: the TV's again
   holdToConfirm($("heat-tv"), heatAsTv);
-  $("heat-show").addEventListener("click", () => chooseHeat("render", "heat"));
   // "Appliquer partout": the other way round, this device's choices become the TV's, and every page's.
   holdToConfirm($("heat-all"), () => {
     const c = heatChoice(), fixed = optionsFixed();
     if (!fixed) { noKodi(); return; }
-    askOptions({ heatmap: c.render === "heat", heat_objects: HEATS.objects.indexOf(c.objects), heat_flat: HEATS.flat.indexOf(c.flat),
+    askOptions({ heat_objects: HEATS.objects.indexOf(c.objects), heat_flat: HEATS.flat.indexOf(c.flat),
       heat_colours: fixed.palettes.indexOf(c.colours), heat_original: c.original }, heatAsTv);
   });
   // Each palette's own colours, from a faint sound to a loud one, on its button.
@@ -1896,37 +1992,6 @@ void main() {
     s.addEventListener("click", act);
     s.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
   }
-  // The room on the TV, or not, as with the remote: Kodi decides, and tells every page what it did.
-  const tvSwitch = $("tv");
-  let tvOn = null, tvAsked = null; // as Kodi last told (null: not yet), and what was just asked
-  const tvButtons = [$("cast"), $("menu-cast")]; // the same, as a button at the top (in full screen: in the menu)
-  function showTv(on) {
-    if (on !== undefined) { tvOn = on; tvAsked = null; }
-    showKodi(tvSwitch, tvOn, tvAsked);
-    const known = net.connected && tvOn !== null, shown = known && (tvAsked !== null ? tvAsked : tvOn);
-    const words = Lang.t(shown ? "cast_hide" : "cast_show");
-    for (const b of tvButtons) {
-      b.setAttribute("aria-pressed", String(shown));
-      b.setAttribute("aria-disabled", String(!known));
-      b.title = words;
-      b.setAttribute("aria-label", words);
-    }
-  }
-  function askTv() {
-    if (!net.connected || tvOn === null) return;
-    const want = !(tvAsked !== null ? tvAsked : tvOn);
-    tvAsked = want;
-    showTv();
-    askKodi("tv", want, () => { if (tvAsked === want) { tvAsked = null; showTv(); } }); // back to what Kodi last told
-  }
-  onSwitch(tvSwitch, askTv);
-  for (const b of tvButtons) b.addEventListener("click", () => {
-    if (!net.connected || tvOn === null) return;
-    askTv();
-    say(Lang.t(tvAsked ? "cast_shown" : "cast_hidden"), 2);
-  });
-  Lang.onChange(() => showTv());
-  showTv();
   // Whether that stays as it is from one video to the next: a setting of the add-on, which Kodi writes
   // and tells every page of, be it changed here or in Kodi's own settings.
   const rememberSwitch = $("remember");
@@ -1949,201 +2014,61 @@ void main() {
   function showInfo() {
     const info = net.info || {};
     makeMeters(layoutOf(lookNow)); // the film's, else the settings' (newsNow)
+    titleMeters();
     showHeat();
-    // The number of objects beside the logo is the one of the list, at the same moment: in the words of the
+    // The number of objects beside the 3D view's name is the one of the list, at the same moment: in the words of the
     // language chosen ({"en": [...], "fr": [...]}; a list alone from an add-on before them).
     const counts = Array.isArray(info.counts) ? info.counts : info.counts ? info.counts[Lang.now()] || info.counts.en : null;
     const counted = counts && ballsSeen != null
       ? counts[Math.min(ballsSeen, 2)].replace("%d", String(ballsSeen)) : info.words;
-    const logo = $("logo"), words = $("words"), said = net.idle ? "" : counted || "";
-    let moved = false;
-    if (info.logo && !net.idle) {
-      // with the add-on's version: a browser keeps a logo a day, not that of another version
-      const source = "logo/logo_" + info.logo + ".png?v=" + encodeURIComponent(net.version || "");
-      if (logo.getAttribute("src") !== source) logo.src = source;
-      moved = logo.hidden; logo.hidden = false;
-    } else { moved = !logo.hidden; logo.hidden = true; }
-    if (words.textContent !== said) { words.textContent = said; moved = true; }
-    const title = net.idle ? "" : info.title || "";
-    if ($("title").textContent !== title) { $("title").textContent = title; moved = true; }
-    if (moved) centreWords();
+    if (heads.scene) setText(heads.scene.small, net.idle ? "" : counted || "");
   }
-
-  // The words next to the logo stand on the line of its big word, "Dolby" or "DTS", as on the TV
-  // (panel.LOGO_LINE): in every logo that line is 64 of its 108 rows down.
-  // Over the room, the film's title and time, in their box on the same row, stand on that line too.
-  const LOGO_LINE = 64 / 108;
-  const measure = document.createElement("canvas").getContext("2d");
-  function baselineOf(element) { // where the words of a line stand now, null if it is not shown
-    const line = element.getBoundingClientRect(), style = getComputedStyle(element);
-    if (!line.height || !element.textContent) return null;
-    measure.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
-    const m = measure.measureText("0O"), ascent = m.fontBoundingBoxAscent, descent = m.fontBoundingBoxDescent;
-    const baseline = line.top + (line.height - ascent - descent) / 2 + ascent;
-    return isFinite(baseline) ? baseline : null; // an old browser: as the layout has it
-  }
-  function centreWords() {
-    const logo = $("logo"), words = $("words"), film = $("film"), full = $("app").classList.contains("full");
-    words.style.transform = "";
-    film.style.setProperty("--shift", "0px");
-    if (logo.hidden || !logo.complete || !logo.naturalHeight) return;
-    const box = logo.getBoundingClientRect();
-    if (!box.height) return; // not shown: done again when it is (see the watch below)
-    const line = box.top + box.height * LOGO_LINE, said = baselineOf(words);
-    if (said != null) words.style.transform = "translateY(" + (line - said).toFixed(1) + "px)";
-    const badge = $("badge").getBoundingClientRect(), there = film.getBoundingClientRect(), title = baselineOf($("title"));
-    if (full && title != null && there.height && Math.abs(there.top - badge.top) < 2) {
-      film.style.setProperty("--shift", (line - title).toFixed(1) + "px");
-    }
-  }
-  $("logo").addEventListener("load", centreWords);
-  if (document.fonts) document.fonts.ready.then(centreWords);
-  // Again whenever the top boxes come, go or change size: shown again over the room, another
-  // title, another screen.
-  new ResizeObserver(() => centreWords()).observe($("badge"));
-  new ResizeObserver(() => centreWords()).observe($("film"));
-  function where(x, y, z) {
-    const high = T(z > 0.75 ? "at_ceiling" : z < 0.2 ? "at_ear" : "at_mid");
-    const ahead = y > 0.4 ? T("at_front") : y < -0.4 ? T("at_rear") : "";
-    const side = x < -0.4 ? T("at_left") : x > 0.4 ? T("at_right") : "";
-    return ([ahead, side].filter(Boolean).join(" ") || T("at_middle")) + " · " + high;
-  }
-  const clockText = (t) => {
-    t = Math.max(0, Math.floor(t));
-    const s = t % 60, m = Math.floor(t / 60) % 60, h = Math.floor(t / 3600);
-    return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-  };
   let listedAt = 0;
-  // When each object last moved: one that has for MOVING_FOR ms is listed with the dynamic ones, so that
-  // none goes from one group to the other at each pause.
+  // When each object last moved: one that has for MOVING_FOR ms counts as one on its way, so that none goes from one kind to
+  // the other at each pause.
   const movedAt = new Map(), stillAt = new Map(), MOVING_FOR = 2500;
+  const plan = Plan.make($("objects")); // the module "Objects": the room from above (plan.js)
+  let planCounts = [0, 0];
+  let meterAge = 0;
   let meterShown = []; // what each meter shows, so that only what changes is given again
-  // The static objects keep the room of the most of them listed in the last ROOM_FOR ms, the empty lines
-  // left empty: the dynamic ones' title stays where it is when one static object more or less is heard.
-  // It moves down at once when more are, up only once that room has not been needed for that long.
-  const ROOM_FOR = 30000;
-  let staticRoom = [], roomEra = null; // [when, how many static, how many dynamic] at each writing of the list
-  // The list of objects: open or closed, the first eight or all of them, kept on this device.
-  const listShown = { open: true, all: false };
-  try {
-    listShown.open = localStorage.getItem("spatialvision.list-open") !== "0";
-    listShown.all = localStorage.getItem("spatialvision.list-all") === "1";
-  } catch (e) { /* as by default */ }
-  function showList() {
-    const section = document.querySelector('section[data-part="list"]');
-    section.classList.toggle("closed", !listShown.open);
-    $("fold").setAttribute("aria-expanded", String(listShown.open));
-    $("all").setAttribute("aria-pressed", String(listShown.all));
-    listedAt = 0; // written again at once
-  }
-  for (const [button, name] of [["fold", "open"], ["all", "all"]]) {
-    $(button).addEventListener("click", () => {
-      listShown[name] = !listShown[name];
-      try { localStorage.setItem("spatialvision.list-" + name, listShown[name] ? "1" : "0"); } catch (e) { /* for now only */ }
-      showList();
-    });
-  }
-  showList();
-  // A ball's picture, as it is drawn in the room, for the list: one per colour.
-  const ballPictures = new Map();
-  function ballPicture(colour) {
-    const key = colour.join();
-    let url = ballPictures.get(key);
-    if (!url) {
-      url = 'url("' + ball(colour).toDataURL() + '")';
-      if (ballPictures.size > 60) ballPictures.delete(ballPictures.keys().next().value);
-      ballPictures.set(key, url);
-    }
-    return url;
-  }
   // Only what changed: the browser would lay the page out again at every frame.
   const setText = (element, text, kind) => {
     if (element.textContent !== text) element.textContent = text;
     if (kind !== undefined && element.className !== kind) element.className = kind;
   };
+  let lateFrom = null; // since when the film is ahead of what is told of its sound
   function showState(now, state, listed, time) {
-    showPlay();
     setText($("waiting"), !net.connected ? T("connecting") : net.idle ? T("idle") : !state ? T("preparing") : "");
-    setText($("clock"), !net.idle && now != null ? clockText(now) : "");
-    const sync = $("sync");
-    if (!state) setText(sync, "", "");
-    else if (net.clock && net.clock.held) setText(sync, T("paused"), "");
-    else setText(sync, state.late ? T("late") : T("in_sync"), state.late ? "late" : "good");
+    const late = Boolean(state && state.late && !(net.clock && net.clock.held));
+    if (!late) lateFrom = null; else if (lateFrom === null) lateFrom = time;
+    if (heads.scene) setText(heads.scene.late, lateFrom !== null && time - lateFrom > 1000 ? T("late") : "");
     // The meters go with every frame, as the room does.
+    if (meterAge !== loudAge) { meterAge = loudAge; meterShown = []; for (const p of peaks) p.shown = null; }
     for (let n = 0; n < meterOf.length; n++) {
       const db = state && state.levels ? state.levels[meterOf[n]] ?? null : null;
-      const height = (db == null ? 0 : clamp(1 - db / FOOT, 0, 1)).toFixed(3), colour = rgba(heard(db)[1], 1);
-      if (meterShown[n] === height + colour) continue;
-      meterShown[n] = height + colour;
-      meterFills[n].style.transform = "scaleY(" + height + ")";
-      meterFills[n].style.background = colour;
+      if (meterShown[n] === db) continue;
+      meterShown[n] = db;
+      meterFills[n].style.transform = "scaleY(" + (db == null ? 0 : clamp(1 - db / FOOT, 0, 1)).toFixed(3) + ")";
+      meterFills[n].style.background = rgba(heard(db)[1], 1);
     }
     if (options.peaks) showPeaks(state && state.levels);
     if (time - listedAt > 250) {
       listedAt = time;
-      const list = $("objects");
-      setText($("count"), listed.length ? String(listed.length) : "");
+      if (heads.objects) setText(heads.objects.small, listed.length ? String(listed.length) : "");
       const seen = state ? listed.length : null;
       if (seen !== ballsSeen) { ballsSeen = seen; showInfo(); }
-      // How many of each: after the name of each group, or beside the list's title while it is closed.
-      const dynamic = listed.filter((o) => o[6]).length;
-      setText($("tally"), listed.length && !listShown.open ? TN("n_static", listed.length - dynamic) + " · " + TN("n_moving", dynamic) : "");
-      if (!listShown.open) return; // closed: nothing to write
-      list.innerHTML = "";
-      // One list: the static objects, then the dynamic ones (the other way round in full screen), each after
-      // a line with its name; the loudest first in each. The static ones in the room they keep (staticRoom).
-      if (net.idle || net.era !== roomEra) { staticRoom = []; roomEra = net.era; }
-      const loudest = (a, b) => b[4] - a[4], limit = listShown.all ? Infinity : 8;
-      const still = listed.filter((o) => !o[6]).sort(loudest), moving = listed.filter((o) => o[6]).sort(loudest);
-      staticRoom = staticRoom.filter(([when]) => time - when < ROOM_FOR);
-      staticRoom.push([time, still.length, moving.length]);
-      // With the first eight only, three lines at least stay for the dynamic ones, when there were some.
-      const most = (k) => Math.max(...staticRoom.map((seen) => seen[k]));
-      const room = Math.min(most(1), limit - Math.min(3, most(2)));
-      const group = (name, objects, lines) => {
-        const split = document.createElement("li"), words = document.createElement("span"), many = document.createElement("b");
-        split.className = "split";
-        words.textContent = name;
-        many.textContent = String(objects.length); // all of them, also when only the first ones are listed
-        split.append(words, many);
-        if (lines < objects.length) { // the others are hidden: said on the title, where nothing moves for it
-          const shown = document.createElement("em");
-          shown.textContent = TN("n_shown", lines);
-          split.appendChild(shown);
-        }
-        list.appendChild(split);
-        for (let n = 0; n < lines; n++) {
-          const li = document.createElement("li"), dot = document.createElement("i"), words = document.createElement("span");
-          if (n < objects.length) {
-            const [index, x, y, z, light, colour] = objects[n];
-            // As its ball in the room, never so faint that it is not seen in the list.
-            dot.style.setProperty("--ball", ballPicture(colour));
-            dot.style.opacity = clamp(light, 0.35, 1).toFixed(2);
-            words.textContent = T("object_n", index + 1) + " · " + where(x, y, z);
-          } else if (n === 0) { // none of them heard now: said so on the first line kept for them
-            li.className = "none";
-            words.textContent = T("no_static");
-          } else { // kept for a static object: as high as one, empty
-            li.className = "kept";
-            words.textContent = "\u00a0";
-          }
-          li.append(dot, words);
-          list.appendChild(li);
-        }
-      };
-      if (listed.length) {
-        // Eight objects, the lines kept empty not counted; counted in full screen, where the list is over the room.
-        const full = $("app").classList.contains("full"), taken = full ? room : Math.min(still.length, room);
-        const groups = [[T("static_objects"), still, room], [T("moving_objects"), moving, Math.min(moving.length, limit - taken)]];
-        // In full screen the list stands on its bar at the bottom: the dynamic ones above, the static ones
-        // under them, next to the bar, their title kept steady by their room.
-        if (full) groups.reverse();
-        for (const [name, objects, lines] of groups) group(name, objects, lines);
-      } else {
-        const none = element("li", "none", state ? T("no_objects") : "–");
-        list.textContent = ""; list.appendChild(none);
+      if (placed.has("objects")) {
+        const moving = listed.filter((o) => o[6]).length;
+        planCounts = [listed.length - moving, moving];
+        fitPlan();
       }
     }
+    if (placed.has("objects")) plan.show(listed, planCounts, time);
+  }
+  function fitPlan() {
+    const box = $("objects");
+    plan.words({ front: Plan.capital(T("at_front")), height: T("height"), moving: T("moving_objects"), still: T("static_objects") });
+    plan.size(box.clientWidth, box.clientHeight);
   }
 
   // ---- turning it with a finger, or the mouse, unless it is locked: then with the view buttons only.
@@ -2189,25 +2114,26 @@ void main() {
     markView();
   }
   function markView() {
-    document.querySelectorAll("#views .pill[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === cam.view));
+    if (heads.scene) heads.scene.ways.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === cam.view));
   }
-  document.querySelectorAll("#views .pill[data-view]").forEach((b) => b.addEventListener("click", () => choose(b.dataset.view)));
   // The padlock after them: locked, the room turns with them only.
-  const padlock = $("lock");
   function showLock() {
-    padlock.classList.toggle("locked", options.lock);
+    const padlock = heads.scene && heads.scene.lock;
+    if (!padlock) return;
+    padlock.innerHTML = Icons.svg(options.lock ? "lock" : "unlock");
+    padlock.classList.toggle("on", !options.lock);
     padlock.setAttribute("aria-pressed", String(options.lock));
     padlock.title = T(options.lock ? "room_locked" : "room_unlocked");
+    padlock.setAttribute("aria-label", padlock.title);
   }
-  padlock.addEventListener("click", () => {
+  function turnLock() {
     options.lock = !options.lock;
     try { localStorage.setItem("spatialvision.lock", options.lock ? "1" : "0"); } catch (e) { /* for now only */ }
     showOptions(); showLock();
-  });
-  showLock();
+  }
 
   const pointers = new Map();
-  let gesture = null, lastTap = 0, menuClosedAt = 0; // a tap that closes the settings does not open them again
+  let gesture = null, lastTap = 0;
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -2250,10 +2176,7 @@ void main() {
       const now = performance.now();
       if (gesture.moved < 6 && now - gesture.start < 350) {
         if (now - lastTap < 320) { choose(cam.view || "tv"); lastTap = 0; } // a double tap: back to the view
-        else { // in full screen: the play bar first, if it is not there (playWake), then the settings
-          lastTap = now;
-          if (isFull() && now - menuClosedAt > 400) setTimeout(() => { if (lastTap === now && !playWake(true, true)) openMenu(); }, 330);
-        }
+        else lastTap = now;
       }
       gesture = null;
     } else if (gesture) { // one finger left after two: nothing more till it is lifted
@@ -2263,139 +2186,6 @@ void main() {
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
 
-  // ---- The play bar: the video paused, played on or moved through from here, as with the remote (web.py
-  // /player). Its time is the film's, as the room's; Kodi tells how long the video is and whether it is paused
-  // (net.info). What was asked is shown at once, until Kodi's time and pause show it too. In full screen it
-  // floats over the room and comes only when wanted: as the mouse moves, at a touch of the room (a second
-  // one then opens the settings), at a key; it goes after a while, unless the mouse is on it or a hand moves
-  // its knob. Taken away in « Interface » (options.play).
-  const playBar = $("play"), playTrack = $("play-track"), playMain = $("play-pause");
-  const PLAY_STEP = 10; // seconds, back or forward
-  const PLAY_SLEEP = 3000, PLAY_SLEEP_TOUCH = 4000; // ms it stays in full screen once nothing is done
-  const PLAY_TOLD = 2500, PLAY_SOUGHT = 6000; // ms what was asked is shown at most, Kodi not having told it
-  const playing = { aim: null, aimAt: 0, pause: null, pauseAt: 0, drag: null, awake: false, timer: 0, over: false, wokenAt: 0 };
-  const playLength = () => (net.info && net.info.length > 0 ? net.info.length : 0);
-  function playAt() {
-    if (playing.drag != null) return playing.drag;
-    const now = filmNow();
-    if (playing.aim != null) {
-      if ((now == null || Math.abs(now - playing.aim) > 2.5) && performance.now() - playing.aimAt < PLAY_SOUGHT) return playing.aim;
-      playing.aim = null; // Kodi's time is there
-    }
-    return now;
-  }
-  function playHeld() {
-    const told = !!(net.info && net.info.paused);
-    if (playing.pause != null) {
-      if (playing.pause !== told && performance.now() - playing.pauseAt < PLAY_TOLD) return playing.pause;
-      playing.pause = null;
-    }
-    return told;
-  }
-  const playClock = (t, length) => {
-    t = Math.max(0, Math.floor(t));
-    const s = String(t % 60).padStart(2, "0"), m = Math.floor(t / 60);
-    return Math.max(length, t) >= 3600 ? Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") + ":" + s : m + ":" + s;
-  };
-  function showPlay() {
-    const on = net.connected && !net.idle && !!net.clock;
-    if (playBar.hidden === on) playBar.hidden = !on;
-    if (!on) { if (playing.awake) playSleep(); return; }
-    const length = playLength(), at = playAt(), held = playHeld();
-    setText($("play-at"), at == null ? "" : playClock(at, length));
-    setText($("play-length"), length ? playClock(length, length) : "");
-    playBar.classList.toggle("endless", !length);
-    const part = (length && at != null ? clamp(at / length, 0, 1) : 0).toFixed(4);
-    if (playTrack.dataset.at !== part) {
-      playTrack.dataset.at = part;
-      playTrack.style.setProperty("--at", part);
-      playTrack.setAttribute("aria-valuemax", String(Math.round(length)));
-      playTrack.setAttribute("aria-valuenow", String(Math.round(at || 0)));
-      playTrack.setAttribute("aria-valuetext", at == null ? "" : playClock(at, length));
-    }
-    playMain.classList.toggle("held", held);
-    const label = T(held ? "play" : "pause"); // in the language shown now
-    if (playMain.getAttribute("aria-label") !== label) { playMain.setAttribute("aria-label", label); playMain.title = label; }
-  }
-  function playSend(wish) {
-    fetch("player", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wish) }).catch(() => {});
-  }
-  function playSeek(t) {
-    const length = playLength();
-    t = clamp(t, 0, length > 1 ? length - 1 : Infinity);
-    playing.aim = t; playing.aimAt = performance.now();
-    playSend({ seek: Math.round(t * 10) / 10 });
-    showPlay();
-  }
-  const playStep = (way) => { const t = playAt(); if (t != null) playSeek(t + way * PLAY_STEP); };
-  $("play-back").addEventListener("click", () => playStep(-1));
-  $("play-fwd").addEventListener("click", () => playStep(1));
-  playMain.addEventListener("click", () => {
-    const pause = !playHeld();
-    playing.pause = pause; playing.pauseAt = performance.now();
-    playSend({ pause });
-    showPlay();
-  });
-  const trackTime = (e) => {
-    const box = playTrack.getBoundingClientRect();
-    return clamp((e.clientX - box.left) / Math.max(1, box.width), 0, 1) * playLength();
-  };
-  playTrack.addEventListener("pointerdown", (e) => {
-    if (!playLength() || e.button > 0) return;
-    e.preventDefault();
-    playTrack.setPointerCapture(e.pointerId);
-    playing.drag = trackTime(e);
-    showPlay();
-  });
-  playTrack.addEventListener("pointermove", (e) => {
-    if (playing.drag == null || !playTrack.hasPointerCapture(e.pointerId)) return;
-    playing.drag = trackTime(e);
-    showPlay();
-  });
-  const dropKnob = (e, go) => {
-    if (playing.drag == null) return;
-    const t = trackTime(e);
-    playing.drag = null;
-    if (go) playSeek(t); else showPlay();
-    playWake(e.pointerType !== "mouse");
-  };
-  playTrack.addEventListener("pointerup", (e) => dropKnob(e, true));
-  playTrack.addEventListener("pointercancel", (e) => dropKnob(e, false));
-  playTrack.addEventListener("keydown", (e) => {
-    const way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 6, PageDown: -6 }[e.key];
-    if (!way || !playLength()) return;
-    e.preventDefault();
-    playStep(way);
-  });
-  // Coming and going, in full screen only. `touch`: it stays a little longer, a finger being slower than a
-  // mouse; `first`: only if it is not there (a touch of the room), else nothing. Whether it came.
-  function playWake(touch, first) {
-    if (!isFull() || playBar.hidden || !options.play || !$("menu").hidden) return false;
-    if (first && playing.awake) return false;
-    playing.awake = true; playing.wokenAt = performance.now();
-    playBar.classList.add("awake");
-    clearTimeout(playing.timer);
-    playing.timer = setTimeout(playSleepSoon, touch ? PLAY_SLEEP_TOUCH : PLAY_SLEEP);
-    return true;
-  }
-  function playSleepSoon() {
-    let keyed = false;
-    try { keyed = !!playBar.querySelector(":focus-visible"); } catch (e) { /* an older browser: by time only */ }
-    if (playing.over || playing.drag != null || keyed) { playing.timer = setTimeout(playSleepSoon, 1000); return; }
-    playSleep();
-  }
-  function playSleep() {
-    clearTimeout(playing.timer);
-    playing.awake = false;
-    playBar.classList.remove("awake");
-  }
-  document.addEventListener("pointermove", (e) => { // a mouse that moves; not more often than needed
-    if (e.pointerType === "mouse" && isFull() && performance.now() - playing.wokenAt > 200) playWake(false);
-  });
-  playBar.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") playing.over = true; });
-  playBar.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") playing.over = false; });
-  playBar.addEventListener("pointerdown", (e) => playWake(e.pointerType !== "mouse"));
-  document.addEventListener("keydown", (e) => { if (e.key !== "Escape" && isFull()) playWake(false); });
   canvas.addEventListener("wheel", (e) => {
     if (options.lock) return;
     e.preventDefault();
@@ -2404,65 +2194,17 @@ void main() {
     aim.zoom = clamp(aim.zoom * Math.exp(-step * 0.0009), ...ZOOMS);
   }, { passive: false });
 
-  // ---- full screen, and what stays on it
-  const app = $("app");
-  let chosen = {};
-  try { chosen = JSON.parse(localStorage.getItem("spatialvision.parts") || "{}"); } catch (e) { chosen = {}; }
-  if ("badge" in chosen) { // as chosen before the box was two choices
-    if (!("format" in chosen)) chosen.format = chosen.badge;
-    if (!("channels" in chosen)) chosen.channels = chosen.badge;
-    delete chosen.badge;
-  }
-  const isFull = () => app.classList.contains("full");
-  const realFull = () => document.fullscreenElement || document.webkitFullscreenElement;
-  const standalone = () => matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone;
-  function showParts() {
-    const shown = Object.assign({}, chosen, { badge: chosen.format || chosen.channels });
-    document.querySelectorAll(".part").forEach((p) => p.classList.toggle("shown", !!shown[p.dataset.part]));
-    app.classList.toggle("no-format", !chosen.format);
-    app.classList.toggle("no-channels", !chosen.channels);
-    app.classList.toggle("with-views", !!chosen.views); // the meters then stand above the view buttons
-    centreWords();
-    fitMeters(); // their box is one of its own over the room
-    notch(); // the meters may stand elsewhere now
-    placeMode();
-  }
-  // Over the room the choice of what it shows stands on the meters' box, whatever its size; without it, on
-  // the view buttons, or at the bottom.
-  function placeMode() {
-    if (!isFull()) return;
-    const under = [document.querySelector('#side section[data-part="meters"]'), $("views")].find((e) => e.offsetHeight);
-    const at = under ? Math.round(innerHeight - under.getBoundingClientRect().top + 10) + "px" : "";
-    document.querySelector('#side section[data-part="mode"]').style.setProperty("--mode-foot", at);
-  }
-  new ResizeObserver(placeMode).observe(document.querySelector('#side section[data-part="meters"]'));
-  addEventListener("resize", placeMode);
-  (function makeChoices() {
-    for (const name of PARTS) {
-      const row = document.createElement("div"), words = element("span", "", T("part_" + name));
-      row.className = "switch" + (chosen[name] ? " on" : "");
-      words.dataset.i18n = "part_" + name; // in the language chosen, again when it changes (Lang.apply)
-      row.append(words, element("i"));
-      row.addEventListener("click", () => {
-        chosen[name] = !chosen[name];
-        row.classList.toggle("on", chosen[name]);
-        try { localStorage.setItem("spatialvision.parts", JSON.stringify(chosen)); } catch (e) { /* kept for now only */ }
-        showParts();
-      });
-      $("choices").appendChild(row);
-    }
-  })();
-  // Two in black, each kept on this device, both at first (index.html has them so before anything is drawn):
-  // the room's background with the bars of the meters, and the box of the meters. The rest of the page stays
-  // as it is.
-  const blacks = { room: true, meters: true };
+  // The room's background, the bars of the meters and all of the page's windows (style.css): in black or not, kept on this device,
+  // black at first (index.html has it so before anything is drawn).
+  const blacks = { room: true };
   for (const name in blacks) {
     blacks[name] = document.documentElement.classList.contains("black-" + name);
-    document.querySelectorAll(".switch.black-" + name).forEach((s) => s.addEventListener("click", () => {
+    const turn = () => {
       blacks[name] = !blacks[name];
       try { localStorage.setItem("spatialvision.black-" + name, blacks[name] ? "1" : "0"); } catch (e) { /* for now only */ }
-      showBlacks();
-    }));
+      showBlacks(); Page.tell("black");
+    };
+    document.querySelectorAll(".switch.black-" + name).forEach((s) => s.addEventListener("click", turn));
   }
   function showBlacks() {
     for (const name in blacks) {
@@ -2471,23 +2213,6 @@ void main() {
     }
   }
   showBlacks();
-  // How big the meters stand over the room, kept on this device: 50 to 200 %.
-  const size = $("meters-size");
-  function showSize(percent) {
-    percent = clamp(Math.round(Number(percent) / 10) * 10 || 100, 50, 200);
-    size.value = percent;
-    $("meters-size-value").textContent = Lang.percent(percent);
-    document.documentElement.style.setProperty("--meters-size", String(percent / 100));
-    notch(); // bigger or smaller: on other pixels of the screen
-    placeMode();
-    return percent;
-  }
-  try { showSize(localStorage.getItem("spatialvision.meters-size") || 100); } catch (e) { showSize(100); }
-  size.addEventListener("input", () => {
-    const percent = showSize(size.value);
-    try { localStorage.setItem("spatialvision.meters-size", String(percent)); } catch (e) { /* for now only */ }
-  });
-
   // A button that acts only once held for HOLD_FOR ms: with a finger, the mouse, Space or Enter. While it is
   // held, the accent colour fills it from the left and its ring goes round (style.css .hold, --hold from 0
   // to 1); let go before, it empties at once and nothing is done; a quick tap says it is to be held.
@@ -2572,80 +2297,7 @@ void main() {
     button.addEventListener("blur", () => release("key"));
     button.addEventListener("click", (e) => e.preventDefault()); // only a hold does it
   }
-  function say(words, seconds) {
-    const t = $("toast");
-    t.textContent = words; t.hidden = false;
-    clearTimeout(say.timer);
-    say.timer = setTimeout(() => { t.hidden = true; }, seconds * 1000);
-  }
-  function enterFull() {
-    const page = document.documentElement;
-    const ask = page.requestFullscreen ? () => page.requestFullscreen({ navigationUI: "hide" })
-      : page.webkitRequestFullscreen ? () => page.webkitRequestFullscreen() : null;
-    if (ask && !standalone()) {
-      try { const asked = ask(); if (asked && asked.catch) asked.catch(() => {}); } catch (e) { /* as far as it goes */ }
-    }
-    app.classList.add("full");
-    playSleep(); // over the room it comes only when wanted
-    showParts(); resize();
-    if (!realFull() && !standalone() && /iPhone|iPod/.test(navigator.userAgent)) {
-      say(T("safari_bar"), 7);
-    } else say(T(matchMedia("(pointer: coarse)").matches ? "tap_settings" : "click_settings"), 3);
-  }
-  function leaveFull() {
-    $("menu").hidden = true;
-    app.classList.remove("full");
-    playSleep(); // under the room, always there
-    if (realFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    resize();
-  }
-  // The settings' tabs: "Scène" when the page has just been opened, then the one last seen, until the page
-  // is closed (kept in memory only, never on the device).
-  let tabShown = "scene";
-  function showTab(name, take) {
-    tabShown = name;
-    document.querySelectorAll("#tabs [data-tab]").forEach((b) => {
-      const on = b.dataset.tab === name;
-      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
-      if (on && take) b.focus({ preventScroll: true });
-    });
-    document.querySelectorAll("#pages > .page").forEach((p) => { p.hidden = p.dataset.tab !== name; });
-    $("pages").scrollTop = 0;
-  }
-  const tabNames = [...document.querySelectorAll("#tabs [data-tab]")].map((b) => b.dataset.tab);
-  document.querySelectorAll("#tabs [data-tab]").forEach((b) => {
-    b.addEventListener("click", () => showTab(b.dataset.tab));
-    b.addEventListener("keydown", (e) => {
-      const way = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-      if (way) { e.preventDefault(); showTab(tabNames[(tabNames.indexOf(tabShown) + way + tabNames.length) % tabNames.length], true); }
-    });
-  });
-  showTab(tabShown);
-  function openMenu(tab) {
-    if (tab) showTab(tab);
-    $("menu").hidden = false; $("toast").hidden = true;
-    playSleep(); // the play bar goes, the settings in its place
-    if (!isFull()) app.scrollTo({ top: 0 }); // on a phone, the room above the settings: what they change is seen
-  }
-  const closeMenu = () => { $("menu").hidden = true; menuClosedAt = performance.now(); };
-  $("full").addEventListener("click", enterFull);
-  $("settings").addEventListener("click", () => { if ($("menu").hidden) openMenu(); else closeMenu(); });
- $("close").addEventListener("click", closeMenu);
-  // A click anywhere else closes the settings; over the room a tap opens them again (see release).
-  document.addEventListener("pointerdown", (e) => {
-    if ($("menu").hidden || $("menu").contains(e.target) || e.target.closest("#settings")) return;
-    // The room may be turned, and another view chosen, with the settings open: what they change is looked at.
-    if (!isFull() && e.target.closest("#stage, .modes")) return;
-    closeMenu();
-  });
-  $("leave").addEventListener("click", leaveFull);
-  const changed = () => { if (!realFull() && isFull() && !standalone()) leaveFull(); };
-  document.addEventListener("fullscreenchange", changed);
-  document.addEventListener("webkitfullscreenchange", changed);
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || layoutShown()) return; // the speaker layout window has its own keys
-    if (!$("menu").hidden) closeMenu(); else if (isFull()) leaveFull();
-  });
+  const say = Page.say;
 
   // ---- the speaker layout window: Kodi's "Disposition des enceintes" (layoutwindow.py), the same rows,
   // rules and words, as Kodi tells them (web.speakers_told). Enregistrer writes the add-on's settings as
@@ -2849,7 +2501,7 @@ void main() {
       v.canvas.width = Math.round(w * k); v.canvas.height = Math.round(h * k);
     }
     useRoom(heightsRoom((layoutWin.told.now && layoutWin.told.now.room) || pageRoom(), c.pairs)); // as Kodi's window has it
-    const L = lens(basis(VIEWS.tv[0], VIEWS.tv[1]), w, h, 1);
+    const L = lens(basis(...ROOM.camera), w, h, 1);
     drawRoom(L, w, h, k, v.room);
     const keep = ctx;
     ctx = v.canvas.getContext("2d");
@@ -2863,8 +2515,9 @@ void main() {
       const row = chosenRow(), glowing = row && row.startsWith("pair") ? t.pairs[pairKey(c.pairs[Number(row.slice(4)) - 1])] || [] : [];
       const seatDepth = toEye(L.b, [0, 0.05, 0.2 - seatSink(c.seat)])[2], hides = c.seat in SEAT_HIDES ? SEAT_HIDES[c.seat] : null;
       const floor = [], things = [];
+      bases = [];
       for (const name of namesOf(c)) {
-        const [x, y, z] = t.places[name], is = t.kinds[name];
+        const [x, y, z] = stood(t.places[name]), is = t.kinds[name];
         if (is === "sub") { // lit as while the bass is heard, with its rings on the floor if chosen (« Onde des
           // caissons »), as Kodi's window has them (BASS_SEEN); those at the back see-through
           // As in Kodi's window: under every line to the floor, those at the front behind the seat, those
@@ -2883,9 +2536,9 @@ void main() {
         // ear height (« Pieds des enceintes », chosen in the scene's settings)
         const below = hides !== null && y > hides ? Math.max(depth + 0.031, seatDepth + 0.01) : depth + 0.031;
         if (c.marks && z > EAR) {
-          stem(things, L, centre, half, GREY, 1, below);
+          stem(things, L, centre, half, GREY, 1, underStand(centre, below));
           floor.push(() => shadow(L, centre, size, GREY, 1));
-        } else if (FLOATING && z <= EAR) stand(things, floor, L, centre, half, size, lookNow.stands, below);
+        } else if (FLOATING && z <= EAR) stand(things, L, centre, half, size, lookNow.stands, below);
       }
       if (c.seat !== "none") {
         const paint = () => {
@@ -2896,6 +2549,7 @@ void main() {
         if (c.seat === "radar") floor.push(paint); else things.push({ depth: seatDepth, draw: paint });
       }
       floor.forEach((f) => f());
+      bases.forEach((each) => base(L, each));
       things.sort((a, b) => b.depth - a.depth).forEach((thing) => thing.draw());
     } finally {
       ctx = keep;
@@ -2924,8 +2578,6 @@ void main() {
     if (told !== undefined) { net.speakers = told && told.tables && told.words && told.now ? told : null; localize(); }
     titleMeters();
     if (told !== undefined) { takeLook(); showInfo(); } // the speakers shown while no film plays; and showHeat(): the TV's "Mixage d'origine", Kodi's words for it
-    const known = !!(net.connected && net.speakers);
-    for (const b of [$("speakers"), $("menu-speakers")]) b.setAttribute("aria-disabled", String(!known));
     if (told && net.speakers && layoutShown()) { // changed elsewhere: taken unless changed here already
       const untouched = sameValue(settled(layoutWin.choice), settled(layoutWin.before));
       layoutWin.told = net.speakers;
@@ -2939,7 +2591,6 @@ void main() {
       say(T(net.connected ? "no_layout_yet" : "no_kodi"), 4);
       return;
     }
-    closeMenu();
     Object.assign(layoutWin, { told: net.speakers, before: copyChoice(net.speakers.now), choice: copyChoice(net.speakers.now),
       focus: ["row", 0], button: 1, from, saving: false, keys: "" });
     $("layout-said").hidden = true;
@@ -3029,7 +2680,6 @@ void main() {
     const shown = where === "row" ? layoutRows.querySelector('.layout-row[data-n="' + at + '"]') : null;
     if (shown) shown.scrollIntoView({ block: "nearest" });
   });
-  for (const b of [$("speakers"), $("menu-speakers")]) b.addEventListener("click", () => openLayout(b));
   showSpeakers();
 
   // ---- the settings a page shares with Kodi (web.OPTIONS): the tabs "Scène", "Fenêtre" and "Audio", in
@@ -3042,7 +2692,7 @@ void main() {
     const all = colours.length > 1 ? colours : [colours[0], colours[0]];
     bar.style.background = "linear-gradient(to right, " + all.map((c) => rgba(c, 1)).join(", ") + ")";
   }
-  function showChanged() { takeLook(); showHeat(); refreshOptions(); }
+  function showChanged() { takeLook(); titleMeters(); showHeat(); refreshOptions(); if (opt.told) showInfo(); }
   /** Shown as if Kodi had it, not sent: while a slider is moved. */
   function tryOption(name, value) { opt.asked[name] = value; opt.turn[name] = ++opt.turns; showChanged(); }
   function askOptions(changes, done) {
@@ -3065,6 +2715,7 @@ void main() {
     opt.told = told;
     if (told) for (const name of Object.keys(opt.asked)) if (opt.asked[name] === told[name]) delete opt.asked[name];
     showChanged();
+    Page.tell("options");
   }
 
   // Each kind of row: made once, then told again what it shows whenever a setting changes ("fresh").
@@ -3081,19 +2732,19 @@ void main() {
       b.type = "button";
       if (pictures) b.insertAdjacentHTML("beforeend", pictures[k]);
       const said = element("span");
-      if (pictures) { said.appendChild(element("b", "", word(words[k]))); said.appendChild(element("small", "", line1(word(unders[k])))); }
-      else said.textContent = word(words[k]);
+      said.textContent = word(words[k]);
+      if (pictures) b.title = line1(word(unders[k]));
       b.appendChild(said);
       b.addEventListener("click", () => { if (option(key) !== value) askOption(key, value); });
       box.appendChild(b);
       return b;
     });
     row.appendChild(box);
-    if (!pictures && unders) row.appendChild(under);
+    if (unders) row.appendChild(under);
     return { row, fresh() {
       const at = values.indexOf(option(key));
       buttons.forEach((b, k) => { b.classList.toggle("on", k === at); b.setAttribute("aria-pressed", String(k === at)); });
-      if (!pictures && unders) under.textContent = line1(word(unders[at]));
+      if (unders) under.textContent = line1(word(unders[at]));
       if (lines) row.title = word(lines);
     } };
   }
@@ -3107,14 +2758,15 @@ void main() {
       small.textContent = line1(word(unders ? unders[option(key) ? 1 : 0] : under));
     } };
   }
+  function saidRow(number) { return { row: element("p", "note", word(number)), fresh() {} }; } // a sentence, nothing to choose
   // A slider shows what it does while it is moved, and is sent once let go.
   function slideRow({ name, option: key, least, most, step, lowest, text, under, fine }) {
     const row = element("div", "slide"), input = element("input"), out = element("output");
     const title = line1(word(name)).replace(/\s*\(ms\)$/, "");
     input.type = "range"; input.min = least; input.max = most; input.step = step; input.setAttribute("aria-label", title);
-    const value = () => Math.max(lowest === undefined ? least : lowest, Number(input.value));
+    const value = () => Math.max(lowest === undefined ? least : lowest, Number(input.value)), fill = () => input.style.setProperty("--at", (input.value - least) / (most - least));
     row.appendChild(element("span", "name", title)); row.appendChild(out);
-    input.addEventListener("input", () => tryOption(key, value()));
+    input.addEventListener("input", () => { fill(); tryOption(key, value()); });
     input.addEventListener("change", () => askOption(key, value()));
     const extra = [];
     if (fine) { // by the smallest step, and back to nothing
@@ -3132,12 +2784,13 @@ void main() {
     return { row, fresh() {
       const now = option(key);
       if (Number(input.value) !== now) input.value = now;
+      fill();
       out.textContent = text(now);
       extra.forEach((f) => f());
     } };
   }
   // One's own colours, or those made: a bar of them all, one round button each, and the sixteen for the one chosen.
-  function colourRow({ name, option: key, made, least, first, ends, between, box }) {
+  function colourRow({ name, option: key, made, least, first, ends, between, box, mine = 32018, about }) {
     const row = box || optionRow("colours", word(name)), plain = !made; // the heat map's: chosen by its palette, always one's own
     const seg = element("div", "seg"), bar = element("i", "bar"), feet = element("div", "feet"), own = element("div", "own-colours");
     const slots = element("div", "slots"), grid = element("div", "grid"), said = element("p", "under");
@@ -3147,7 +2800,7 @@ void main() {
       return chosen.length >= least ? [custom, chosen] : [plain, first.slice()];
     };
     const put = (custom, chosen) => askOption(key, (plain ? "" : (custom ? "custom" : "default") + ";") + chosen.join());
-    const buttons = plain ? [] : [[false, 32322], [true, 32018]].map(([custom, words]) => {
+    const buttons = plain ? [] : [[false, 32322], [true, mine]].map(([custom, words]) => {
       const b = element("button", "", word(words));
       b.type = "button";
       b.addEventListener("click", () => { if (read()[0] !== custom) put(custom, read()[1]); });
@@ -3158,6 +2811,7 @@ void main() {
     feet.appendChild(element("span", "", word(ends[0]))); feet.appendChild(element("span", "", word(ends[1])));
     own.append(slots, grid, said);
     row.append(bar, feet, own);
+    if (about) row.appendChild(element("p", "under", line1(word(about))));
     if (plain) own.appendChild(element("p", "under", T("shared_colours")));
     const small = (text, label, act, off) => {
       const b = element("button", "mini", text);
@@ -3216,11 +2870,19 @@ void main() {
       under.textContent = word([32003, 32004, 32005, 32006][option("corner")]);
     } };
   }
-  function buttonRow(name, act) {
-    const row = element("button", "wide", word(name));
-    row.type = "button";
-    row.addEventListener("click", () => act(row));
-    return { row, fresh() {} };
+  /** The speakers there are now, and what opens their window. */
+  function layoutRow() {
+    const row = element("div", "setup"), number = element("b"), words = element("p", "under"), open = element("button", "key line", T("change"));
+    open.type = "button";
+    open.addEventListener("click", () => openLayout(open));
+    row.append(number, words, open);
+    return { row, fresh() {
+      const set = net.speakers, now = set && set.now;
+      if (!now) return;
+      const w = set.words, floor = set.tables.counts[now.floor] != null ? set.tables.counts[now.floor] : now.floor, subs = now.subwoofers, high = 2 * now.pairs.length;
+      number.textContent = floor + "." + subs + "." + high;
+      words.textContent = [fillIn(w.summary[0], floor), fillIn(w.summary[subs > 1 ? 2 : subs === 0 && w.summary[4] ? 4 : 1], subs), fillIn(w.summary[3], high)].join(" · ");
+    } };
   }
   // The three rooms from the side: where the speakers at ear height and the listener's head are in each.
   const sketch = (inside) => '<svg class="sketch" viewBox="0 0 56 40" aria-hidden="true">' + inside + "</svg>";
@@ -3238,6 +2900,13 @@ void main() {
     sketch(speakersAt([[2, 22], [48, 22], [17, 1], [33, 1]]) + '<path class="walls" d="M5 4h46v32H5z"/>' + listener(28, 24)),
     sketch('<path class="walls" d="M5 4h46v32H5z"/>' + speakersAt([[6, 22], [44, 22], [17, 5], [33, 5]]) + listener(28, 24)),
     sketch('<path class="walls" d="M5 4h46v32H5z"/>' + speakersAt([[7, 22], [43, 22], [17, 10], [33, 10]]) + listener(28, 24)),
+  ];
+  // The three looks of the channels: curtains on the circle, the circle itself, the glass
+  const DISC_PICTURE = '<ellipse class="walls" cx="28" cy="27" rx="22" ry="8"/><circle class="who" cx="28" cy="24" r="3.4"/>';
+  const DOME_PICTURES = [ // Horizon, Lueurs, Aurore
+    sketch(DISC_PICTURE + '<path class="lit" d="M10.5 22.1A22 8 0 0 1 20.5 19.5M36.5 19.6A22 8 0 0 1 42.5 21"/><circle class="spot" cx="15" cy="20.5" r="2.3"/><circle class="spot" cx="39.5" cy="20.1" r="2.3"/>'),
+    sketch('<path class="walls" d="M6 27a22 20 0 0 1 44 0"/>' + DISC_PICTURE + '<circle class="glow" cx="13" cy="17" r="6.5"/><circle class="glow" cx="41" cy="14.5" r="5"/>'),
+    sketch(DISC_PICTURE + '<path class="lit thin" d="M12 21.2v-7M15 20.3v-11M18 19.7v-8M21 19.4v-4M36 19.4v-3M39 20v-7M42 20.9v-5"/>'),
   ];
   const percent = (v) => Lang.percent(v);
   function accentRow() { // the four colours, each its name under it
@@ -3266,34 +2935,63 @@ void main() {
         choiceRow({ name: 32413, option: "room_frame", values: [0, 1, 2], words: [32414, 32415, 32416], unders: [32419, 32420, 32421], pictures: FRAME_PICTURES }),
         shownWhen("speaker_stands", choiceRow({ name: 32441, option: "speaker_stands", values: [0, 1, 2], words: [32446, 32447, 32049], unders: [32442, 32445, 32443] })),
         choiceRow({ name: 32213, option: "seat", values: [0, 1, 2, 3], words: [32243, 32244, 32245, 32246], unders: [32247, 32248, 32249, 32250] }),
-        slideRow({ name: 32027, option: "seat_opacity", least: 0, lowest: 1, most: 100, step: 5, text: percent }), // never 0: "Aucun" hides it
+        shownWhen("seat_opacity", slideRow({ name: 32027, option: "seat_opacity", least: 0, lowest: 1, most: 100, step: 5, text: percent })), // never 0: "Aucun" hides it
         switchRow({ name: 32019, option: "screen", unders: [32399, 32398] }),
-        slideRow({ name: 32020, option: "screen_opacity", least: 0, lowest: 1, most: 100, step: 5, text: percent }),
+        shownWhen("screen_opacity", slideRow({ name: 32020, option: "screen_opacity", least: 0, lowest: 1, most: 100, step: 5, text: percent })),
       ]],
       [32361, [
+        switchRow({ name: 32041, option: "objects_original", under: 32534 }),
         colourRow({ name: 32321, option: "ball_colours", made: (fixed) => fixed.balls, least: 1, first: [9, 1],
           ends: [32327, 32328], between: [32327, 32328, 32329, 32330] }),
         choiceRow({ name: 32212, option: "object_marks", values: [2, 1, 0], words: [32051, 32376, 32049], unders: [32333, 32332, 32331] }),
+        choiceRow({ name: 32598, option: "object_sizes", values: [true, false], words: [32601, 32600], unders: [32603, 32602] }),
       ]],
+    ],
+    speakers: () => [
+      [32085, [layoutRow()]],
       [32362, [
         colourRow({ name: 32367, option: "speaker_colours", made: (fixed) => fixed.loudness.slice(1).map((s) => s[2]), least: 2, first: [5, 3, 0],
           ends: [32334, 32335], between: [32311, 32312, 32313] }),
+        switchRow({ name: 32558, option: "speakers_always", unders: [32562, 32563] }),
         switchRow({ name: 32032, option: "only_objects", unders: [32372, 32373] }),
-        buttonRow(32085, openLayout),
+      ]],
+    ],
+    binaural: () => [
+      [32567, [
+        saidRow(32909), // nobody chooses it: it is there while Kodi plays for headphones
+        choiceRow({ name: 32570, option: "binaural_look", values: [1, 2, 0], words: [32573, 32574, 32572], unders: [32576, 32577, 32575], pictures: DOME_PICTURES }),
+        choiceRow({ name: 32578, option: "binaural_view", values: [0, 1, 2, 3, 4], words: [32580, 32581, 32536, 32537, 32538], unders: [32582, 32583, 32781, 32782, 32783] }),
+        colourRow({ name: 32784, option: "binaural_base_colours", made: () => LOUDNESS.slice(1).map((s) => s[2]), least: 2, first: [5, 3, 0],
+          ends: [32334, 32335], between: [32311, 32312, 32313], mine: 32786 }),
+        colourRow({ name: 32785, option: "binaural_height_colours", made: (fixed) => fixed.heights.map((s) => s[1]), least: 2, first: [12, 14, 15],
+          ends: [32334, 32335], between: [32311, 32312, 32313], mine: 32786 }),
+        colourRow({ name: 32794, option: "binaural_bass_colours", made: () => LOUDNESS.slice(1).map((s) => s[2]), least: 1, first: [5, 3, 0],
+          ends: [32334, 32335], between: [32311, 32312, 32313, 32802], mine: 32786, about: 32798 }),
+        switchRow({ name: 32796, option: "binaural_headphones", unders: [32801, 32800] }),
+        shownWhen("binaural_headphones", colourRow({ name: 32795, option: "binaural_headphone_colours", made: () => LOUDNESS.slice(1).map((s) => s[2]), least: 2, first: [5, 3, 0],
+          ends: [32334, 32335], between: [32311, 32312, 32313], mine: 32786 })),
+        slideRow({ name: 32584, option: "binaural_listener", least: 0, most: 100, step: 5, text: percent, under: 32585 }),
       ]],
     ],
     window: () => [
       [32030, [
         cornerRow(),
         slideRow({ name: 32007, option: "size", least: 60, most: 200, step: 10, text: percent, under: 32389 }),
+        switchRow({ name: 32544, option: "room_edge", unders: [32547, 32548] }),
+        choiceRow({ name: 32535, option: "room_view", values: [0, 1, 2, 3], words: [32322, 32536, 32537, 32538], unders: [32539, 32540, 32541, 32542] }),
         slideRow({ name: 32023, option: "opacity", least: 0, most: 100, step: 5, text: percent, under: 32390 }),
         slideRow({ name: 32410, option: "room_opacity", least: 0, most: 100, step: 5, text: percent, under: 32412 }),
-        choiceRow({ name: 32383, option: "rounded", values: [true, false], words: [32384, 32385] }),
+        slideRow({ name: 32553, option: "grid_opacity", least: 0, most: 100, step: 5, text: percent, under: 32555 }),
+        choiceRow({ name: 32383, option: "rounded", values: [false, true], words: [32385, 32384] }),
       ]],
       [32088, [
         switchRow({ name: 32047, option: "count", under: 32394 }),
         switchRow({ name: 32046, option: "logo", under: 32393 }),
+        shownWhen("logo_inside", choiceRow({ name: 32557, option: "logo_inside", values: [false, true], words: [32549, 32550], unders: [32393, 32551] })),
         switchRow({ name: 32048, option: "channels", under: 32440 }),
+      ]],
+      [32667, [
+        slideRow({ name: 32023, option: "infos_opacity", least: 0, most: 100, step: 5, text: percent, under: 32805 }),
       ]],
     ],
     audio: () => [
@@ -3303,6 +3001,7 @@ void main() {
       ]],
       [32009, [
         switchRow({ name: 32011, option: "streamed", under: 32111 }),
+        switchRow({ name: 32885, option: "read_twice", under: 32886 }),
         switchRow({ name: 32010, option: "prefer_truehd", under: 32110 }),
       ]],
     ],
@@ -3310,7 +3009,8 @@ void main() {
   // Those that only count with another setting as it is: the seat's opacity without a seat, the surface's hidden,
   // the stands but in the high room (« Sur pieds »).
   const OPTION_WHEN = { seat_opacity: () => option("seat") !== 3, screen_opacity: () => option("screen") !== false,
-    speaker_stands: () => option("room") === 2 };
+    speaker_stands: () => option("room") === 2, logo_inside: () => option("logo") !== false,
+    binaural_headphones: () => option("binaural_headphones") !== false };
   const optionRows = []; // [the row, what shows it again]
   let optionsMade = "";
   function refreshOptions() {
@@ -3331,8 +3031,6 @@ void main() {
       $("heat-custom").textContent = "";
       if (fixed) optionRows.push(colourRow({ box: $("heat-custom"), option: "heat_custom", least: 2, first: [5, 3, 1, 0],
         ends: [32334, 32335], between: [32311, 32312, 32313] }));
-      const sliders = document.querySelectorAll('[data-cards="scene"] .slide');
-      if (sliders.length) { sliders[0].dataset.when = "seat_opacity"; sliders[1].dataset.when = "screen_opacity"; }
     }
     if (!fixed) return;
     for (const each of optionRows) each.fresh();
@@ -3347,18 +3045,102 @@ void main() {
     titleMeters();
     showHeat(); // "Mixage d'origine", in Kodi's words
     refreshOptions();
-    showInfo(); // the number of objects beside the logo
-    showLock();
-    showSize(size.value);
+    for (const kind in heads) nameHead(kind);
+    showInfo(); // the number of objects
     listedAt = 0; // the list, at once
     if (layoutShown()) { layoutWin.keys = ""; renderLayout(); } // its rows made again, in Kodi's words
   });
 
+  // ---- as a part of the page (page.js): its three modules, the settings, what plays
+  const NAMES = { scene: "view_3d", meters: "levels", objects: "objects" }, BODY = { scene: "frame", meters: "meters", objects: "objects" };
+  /** Its head: its name and the arrow of what it may show, then for the room the views and the padlock at the right. */
+  function makeHead(kind) {
+    const head = { name: element("span", "title"), small: element("small"), all: [] }, pick = head.pick = element("button", "pick");
+    pick.type = "button"; pick.innerHTML = Icons.svg("down"); pick.setAttribute("aria-haspopup", "menu");
+    pick.addEventListener("click", (e) => { e.stopPropagation(); Menus.open(pick, kind === "scene" ? sceneMenu : () => [...(kind === "meters" ? [{ name: T("notches"), check: options.notches, act: () => turnOption("notches") }, null] : []), Page.wholeItem(placed.get(kind).id)]); });
+    head.name.addEventListener("click", () => pick.click()); head.name.classList.add("opens");
+    if (kind === "scene") {
+      const ways = element("div", "end ways");
+      head.late = element("small", "late");
+      for (const view of ["tv", "face", "top", "side"]) {
+        const b = element("button", "", ""); b.type = "button"; b.dataset.view = view;
+        b.addEventListener("click", () => choose(view));
+        ways.append(b);
+      }
+      head.lock = element("button", "sq"); head.lock.type = "button"; head.lock.addEventListener("click", turnLock);
+      ways.append(head.lock);
+      head.ways = ways; head.all = [head.name, pick, head.small, head.late, ways];
+    } else head.all = [head.name, pick, head.small];
+    heads[kind] = head;
+    nameHead(kind);
+    if (kind === "scene") { markView(); showLock(); }
+  }
+  function nameHead(kind) {
+    const head = heads[kind];
+    head.name.textContent = T(NAMES[kind]);
+    head.pick.title = T(kind === "scene" ? "view_choices" : "module_menu"); head.pick.setAttribute("aria-label", head.pick.title);
+    if (kind === "scene") {
+      for (const [view, key] of [["tv", "view_default"], ["face", "view_front"], ["top", "view_top"], ["side", "view_side"]])
+        head.ways.querySelector('[data-view="' + view + '"]').textContent = T(key);
+      showLock();
+    }
+  }
+  /** What the arrow after its name opens (Menus, shell.js): its look on this page, and where to its settings. */
+  function sceneMenu() {
+    const heat = heatChoice().render === "heat";
+    return [
+      { name: T("scene_3d"), on: !heat, act: () => chooseHeat("render", "classic") },
+      { name: T("heatmap"), on: heat, act: () => chooseHeat("render", "heat") },
+      null,
+      { name: T("play_bar"), check: options.play, act: () => turnOption("play") },
+      null,
+      { name: T("speaker_layout"), act: () => openLayout(heads.scene.pick) },
+      { name: T("view_settings"), act: () => Page.tell("settings", heat ? "heat" : option("binaural") ? "binaural" : "scene") },
+      null,
+      Page.wholeItem(placed.get("scene").id),
+    ].filter((each) => each !== undefined && each !== false);
+  }
+  function place(items) {
+    const before = [...placed.keys()].join();
+    for (const kind in BODY) {
+      const item = items.find((i) => i.kind === kind), body = $(BODY[kind]);
+      if (!item) {
+        if (placed.delete(kind)) { document.getElementById("shelf").append(body); if (heads[kind]) heads[kind].all.forEach((e) => e.remove()); }
+        continue;
+      }
+      placed.set(kind, item);
+      if (!heads[kind]) makeHead(kind);
+      if (body.parentNode !== item.host) item.host.append(body);
+      if (heads[kind].name.parentNode !== item.head) item.head.append(...heads[kind].all);
+      if (kind === "scene") { heads.scene.ways.classList.toggle("few", item.w < 470); heads.scene.small.hidden = item.w < 560; resize(); }
+      if (kind === "meters") { fitMeters(); notch(); }
+      if (kind === "objects") fitPlan();
+    }
+    if ([...placed.keys()].join() !== before) { meterShown = []; if (net.source && wanted() !== net.want) listenAgain(); showInfo(); }
+  }
+  /** What plays, for all the parts: also a video whose sound the 3D view has nothing of. */
+  function film() {
+    const p = net.connected && net.play && net.play.on ? net.play : null;
+    if (!p) return { on: false, connected: net.connected, title: "", sound: "", picture: "", length: 0, held: false, fps: 0, at: () => null };
+    return { on: true, connected: true, title: p.title || "", sound: p.sound || "", picture: p.picture || "", length: p.length || 0, held: Boolean(p.held), fps: p.fps || 0,
+      at: () => { const now = p.held ? p.when : serverNow(); return now == null ? null : p.at + (now - p.when); } };
+  }
+  const NOTHING = { view: null, views: [] };
+  Page.part("audio", { option, word: (n) => line1(word(n)), film, place, shown: () => (net.connected && net.shown) || NOTHING, version: () => net.version,
+    connected: () => net.connected,
+    ask: (changes) => askOptions(changes),
+    playBar: () => options.play,
+    shows: () => (heatChoice().render === "heat" ? "heat" : "scene"), // what a view that is saved has of it (views.py)
+    modules: {
+      scene: { name: () => T("view_3d"), tall: (w) => Math.round(Math.min(0.86 * w, 0.62 * innerHeight)) },
+      meters: { name: () => T("levels"), tall: () => 196 },
+      objects: { name: () => T("objects"), tall: (w) => Math.round(clamp(w - 62, 180, 360) + 110) },
+    } });
+
   // ---- off we go
   refreshOptions();
-  markView();
   showInfo();
   keepTime(6).then(() => setInterval(() => keepTime(2), 10000));
-  listen();
-  requestAnimationFrame(draw);
+  requestAnimationFrame(draw); // and listen() once the shell has said what the view on show has of it
+  Page.on("begun", listen);
 })();
