@@ -124,6 +124,8 @@ def fix(made_with, kind, own=False):
     """What sets the copy's colours right, 9 numbers, or None if they are: the chip made red, green and
     blue by the standard `made_with`, the video has its own. `own`: that was done with the video's own numbers, black at
     16 and white at 235, as if they went from 0 to 255: a tenth one is then to be added to each."""
+    if made_with is None:  # exact red, green and blue of the video's numbers (capture.LIVE): nothing to set right
+        return None
     right = "2020" if KINDS[kind][2] else "709"
     good, undo = _to_rgb(right), _inverse(_to_rgb(made_with))
     if own:

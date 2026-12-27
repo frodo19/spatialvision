@@ -1485,6 +1485,7 @@ def _options():
         # « Apparence de la fenêtre »
         "corner": ("Int", _whole(0, 3)), "size": ("Int", _whole(60, 200, 10)), "opacity": ("Int", _whole(0, 100, 5)),
         "room_opacity": ("Int", _whole(0, 100, 5)), "grid_opacity": ("Int", _whole(0, 100, 5)),
+        "logo_opacity": ("Int", _whole(0, 100, 5)), "channels_opacity": ("Int", _whole(0, 100, 5)),
         "room_edge": ("Bool", _switch), "logo_inside": ("Bool", _switch), "rounded": ("Bool", _switch), "logo": ("Bool", _switch),
         "channels": ("Bool", _switch), "count": ("Bool", _switch),  # the pages' own: the TV never shows how many objects there are
         "infos_opacity": ("Int", _whole(0, 100, 5)),  # « Infos de lecture » over the video
@@ -1513,7 +1514,7 @@ def _options():
     }
 
 
-TOLD = {"binaural": "Bool"}  # those a page is told and cannot change: that one follows Kodi's own option (viewer.Viewer._headphones())
+TOLD = {"binaural": "Bool", "kodi_binaural": "Bool"}  # those a page is told and cannot change: that one follows Kodi's own option (viewer.Viewer._headphones())
 
 # Kodi's words the pages need for them (strings.po), as its own windows have them.
 OPTION_WORDS = (
@@ -1526,7 +1527,7 @@ OPTION_WORDS = (
     32401, 32402, 32403, 32404, 32405, 32406, 32410, 32412, 32413, 32414, 32415, 32416, 32419,
     32420, 32421, 32426, 32428, 32429, 32430, 32431, 32440, 32441, 32442, 32443, 32445, 32446, 32447,
     32534, 32535, 32536, 32537, 32538, 32539, 32540, 32541, 32542, 32544, 32547, 32548, 32549, 32550, 32551, 32553, 32555, 32557,
-    32558, 32562, 32563, 32598, 32600, 32601, 32602, 32603, 32667, 32804, 32805,
+    32558, 32562, 32563, 32598, 32600, 32601, 32602, 32603, 32667, 32804, 32805, 32963, 32964, 32965, 32966,
     # « Menu du raccourci » and its views, as menuwindow.py and quickmenu.py have them: the sections, the views, what each shows,
     # their names in the menu, those of their kinds, the corners
     32612, 32613, 32616, 32617, 32664, 32614, 32615, 32455, 32456, 32607, 32610, 32667, 32618, 32619, 32509, 32510, 32608, 32620, 32666,

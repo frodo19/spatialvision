@@ -1437,8 +1437,8 @@ msgid "HDR analysis: not available for this video format."
 msgstr "Analyse HDR : ce format de vidéo n'est pas pris en charge."
 
 msgctxt "#32504"
-msgid "HDR analysis: not for Dolby Vision profile 5."
-msgstr "Analyse HDR : pas pour le Dolby Vision profil 5."
+msgid "HDR analysis: not available while the picture is sent as Dolby Vision. Use HDR10 output."
+msgstr "Analyse HDR : indisponible quand l'image est envoyée en Dolby Vision. Utilisez la sortie HDR10."
 
 msgctxt "#32506"
 msgid "HDR analysis: not available on this box."
@@ -2715,3 +2715,27 @@ msgstr "Orange pour le P3, magenta pour le Rec.2020"
 msgctxt "#32909"
 msgid "The binaural view is shown while “Binaural rendering for headphones” is on in Kodi's audio settings"
 msgstr "La vue binaurale s'affiche lorsque « Binaural rendering for headphones » est activé dans les réglages audio de Kodi"
+
+msgctxt "#32963"
+msgid "Logo opacity"
+msgstr "Opacité du logo"
+
+msgctxt "#32964"
+msgid "How opaque the format's logo is, from 0 to 100%."
+msgstr "Opacité du logo du format, de 0 à 100 %."
+
+msgctxt "#32965"
+msgid "Channels opacity"
+msgstr "Opacité des canaux"
+
+msgctxt "#32966"
+msgid "How opaque the channel layout (e.g. 7.1.4) beside the logo is, from 0 to 100%."
+msgstr "Opacité de la disposition des canaux (p. ex. 7.1.4) à côté du logo, de 0 à 100 %."
+
+msgctxt "#32967"
+msgid "Connection"
+msgstr "Connexion"
+
+msgctxt "#32968"
+msgid "Min. link depth"
+msgstr "Profondeur min. du lien"

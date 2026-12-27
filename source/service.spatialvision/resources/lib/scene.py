@@ -542,12 +542,15 @@ def surface():
     deep = room_box()[1]
     left, right = ([project(x, deep, z)[:2] for z in SURFACE[1:]] for x in (-SURFACE[0], SURFACE[0]))
     (x0, y0), (x1, y1) = ([sum(each) / 2.0 for each in zip(*side)] for side in (left, right))
-    return (x0 + x1) / 2.0, (y0 + y1) / 2.0, math.hypot(x1 - x0, y1 - y0), math.degrees(math.atan2(y1 - y0, x1 - x0))
+    # Not in the middle but higher, above the line the front speakers and their stands make: INSIDE_RAISE of the surface's height
+    high = (abs(left[0][1] - left[-1][1]) + abs(right[0][1] - right[-1][1])) / 2.0
+    return (x0 + x1) / 2.0, (y0 + y1) / 2.0 - INSIDE_RAISE * high, math.hypot(x1 - x0, y1 - y0), math.degrees(math.atan2(y1 - y0, x1 - x0))
 
 
 # The format's logo in the middle of it (« Logo »: « Sur l'image »), alone or with the words after it. In parts of
 # its width: how high the logo is, the space before the words, and the most both may take.
 INSIDE_HIGH, INSIDE_GAP, INSIDE_WIDE = 0.21, 0.045, 0.86
+INSIDE_RAISE = 0.2  # how far up from the middle of the surface, in parts of its height
 SEEN = {"auro_3d": (34, 64), "dolby_atmos": (19, 106), "dolby_digital": (19, 107), "dolby_digital_plus": (19, 102),
         "dolby_truehd": (19, 107), "dts": (1, 64), "dts_hd_hra": (20, 95), "dts_hd_ma": (20, 97), "dts_x": (9, 84)}
 # ^ the first and the last row of each logo_*.png, of its 108, with something drawn

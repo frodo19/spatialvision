@@ -187,7 +187,7 @@ class Boxes:
         if "bar" in row:
             return own + 5.4 + 3.35
         if "cores" in row:
-            return own + 1.06 * len(row["cores"]) + 3.2
+            return 1.06 * len(row["cores"]) + (0 if row.get("alone") else own + 3.2)
         return own + (1 if "dot" in row else 0) + wide(row["value"], "bold") + (0.35 + wide(row["more"], "more") if row["more"] else 0)
 
 
@@ -482,6 +482,16 @@ def _row(pen, row, left, right, y):
             right -= 0.45
         return
     value, more = row["value"], row["more"]
+    if "cores" in row and row.get("alone"):  # on a line of its own (x86): the bars from the left edge, as many as there are, as wide as the line lets them be
+        count = len(row["cores"])
+        scale = min(1.0, (right - left) / (1.06 * count))
+        pitch, thin = 1.06 * scale, 0.78 * scale
+        for k, busy in enumerate(row["cores"]):
+            x = left + pitch * k
+            pen.rounded(x, y - 0.67, thin, 1.34, min(0.11, thin / 2), EMPTY)
+            if busy >= 2:
+                pen.rounded(x, y + 0.67 - 1.34 * busy / 100, thin, 1.34 * busy / 100, min(0.11, thin / 2, 0.67 * busy / 100), INK)
+        return
     if "bar" in row or "cores" in row:
         pen.text(value, right, y, "bold", INK, "right")
         if "bar" in row:

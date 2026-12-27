@@ -10,6 +10,7 @@ import json
 import math
 import re
 
+import capture
 import picturefacts
 import tongues
 from picturefacts import _number
@@ -21,7 +22,7 @@ PROCESS = (
     "video.active.picture", "video.color.range", "video.dovi.bl.present", "video.dovi.dual.track", "video.dovi.el.present", "video.dovi.l1.avg.pq", "video.dovi.l1.max.pq", "video.dovi.l1.min.pq",
     "video.dovi.l1.avg.nits", "video.dovi.l1.max.nits", "video.dovi.l1.min.nits", "video.dovi.l5.auto", "video.dovi.level", "video.dovi.rpu.present", "video.dovi.source.max.pq", "video.dovi.source.min.pq",
     "video.dovi.version.major", "video.dovi.version.minor", "video.hdmi.output", "video.hdr.has.cll", "video.hdr.has.mdcv", "video.live.bit.rate", "video.queue.data.level", "video.queue.level", "video.vpmode",
-    "videodecoder", "deintmethod", "videofps", "videodar", "audiodecoder", "audiochannels", "audiosamplerate", "audiobitspersample",
+    "audiobedobjects", "audiobedlayout", "audiodialnorm", "audiodialoguelevel", "audiosourceformat", "videooutputhdrtype", "videolivebitrate", "audiolivebitrate", "videoqueuelevel", "videoqueuedatalevel", "audioqueuelevel", "audioqueuedatalevel", "videodecoder", "deintmethod", "videofps", "videodar", "audiodecoder", "audiochannels", "audiosamplerate", "audiobitspersample",
 )
 NAMES = tuple("Player.Process(%s)" % name for name in dict.fromkeys(picturefacts.FIXED + PROCESS)) + (
     "System.CPUTemperature", "System.CpuUsage", "System.Memory(used.percent)", "System.ScreenResolution", "Player.CacheLevel", "Player.Time(hh:mm:ss)", "Player.Duration(hh:mm:ss)",
@@ -41,6 +42,7 @@ CURVES = {"pq": "PQ (ST 2084)", "hlg": "HLG", "sdr": "BT.1886"}
 PAST = 60  # seconds of the video's bitrate that are shown
 SETTLED = 4.0  # seconds after a start, a jump or a pause in which frames not shown mean nothing
 FRESH = 5.0  # seconds a frame that was dropped counts for how smooth it is now
+LIVE = capture.LIVE  # x86 (LibreELEC): what CB1 and Kodi tell, not what the Amlogic chip does
 WORDS = {
     "picture": 32637, "definition": 32668, "sound": 32669, "rate": 32670, "playback": 32665, "smooth": 32671, "held": 32672, "dropping": 32673,
     "going": 32674, "lost_one": 32679, "lost_many": 32680, "avg": 32681, "average": 32682, "profile_n": 32683, "fps": 32684, "object_one": 32685,
@@ -53,7 +55,7 @@ WORDS = {
     "min": 32734, "mean": 32735, "max": 32736, "picture_code": 32737, "source": 32738, "source_code": 32739, "mastering": 32478, "layers": 32740,
     "level": 32741, "curve": 32590, "primaries": 32742, "range": 32743, "range_tv": 32744, "range_pc": 32745, "processor": 32746, "memory": 32747,
     "cache": 32748, "video_queue": 32749, "video_data": 32750, "audio_queue": 32751, "audio_data": 32752, "shown": 32753, "per_second": 32754,
-    "title": 32667, "infos": 32664, "nothing": 32778, "temperature": 32777,
+    "link": 32967, "link_bits": 32968, "title": 32667, "infos": 32664, "nothing": 32778, "temperature": 32777,
 }
 CELLS = ("kind", "size", "sound", "rate", "goes")  # which each of the five large ones is, in Text.cells()'s order
 OUT = (("DV", "Dolby Vision"), ("DOLBY", "Dolby Vision"), ("HDR10", "HDR10"), ("HLG", "HLG"), ("SDR", "SDR"))  # what goes out, by how Kodi's word for it begins
@@ -74,14 +76,23 @@ def _seconds(text):
 
 def _part(text):
     """"34%" or "100": 34, 100; None if not told."""
-    found = re.match(r"\s*(\d+)", text)
-    return min(100, int(found.group(1))) if found else None
+    found = re.match(r"\s*(-?\d+)", text)
+    return min(100, max(0, int(found.group(1)))) if found else None  # "-3", as Kodi sometimes has it: 0
+
+
+def _live(text):
+    """Kodi's own live bitrate, as "15.42 Mb/s" or "640.00 Kb/s", in Mb/s; 0 if not told."""
+    found = re.match(r"\s*(\d[\d,]*(?:\.\d+)?)\s*([KkMm])b/s", text or "")  # "4,060 Kb/s": the comma is the thousands'
+    if not found:
+        return 0.0
+    return float(found.group(1).replace(",", "")) * (1.0 if found.group(2) in "Mm" else 0.001)
 
 
 def read(told, sure=True):
     """The facts, from ask()'s: numbers and names the same in every language, those not told left out."""
     label = lambda name: (told.get(name) or "").strip()  # noqa: E731
-    p = lambda name: label("Player.Process(%s)" % name)  # noqa: E731
+    # A Kodi without such a label gives its own text back: nothing told
+    p = lambda name: "" if label("Player.Process(%s)" % name) == "Player.Process(%s)" % name else label("Player.Process(%s)" % name)  # noqa: E731
     light = picturefacts.read(label)
     dovi = light.get("dovi")
     name, _, also = light["name"].partition(" · ")
@@ -100,7 +111,8 @@ def read(told, sure=True):
     if decoder.startswith("am-"):
         f["decoder"], f["chip"] = "AML-" + CHIP.get(decoder[3:], decoder[3:].upper()), True
     elif decoder:
-        f["decoder"], f["chip"] = decoder, False
+        # on x86 Kodi names the way in: ff-hevc-vaapi is the graphics chip, ff-hevc the processor
+        f["decoder"], f["chip"] = decoder, bool(re.search(r"vaapi|vdpau|nvdec|cuvid|dxva|d3d11|videotoolbox|mediacodec|vulkan|drm", decoder, re.I))
     space = p("video.color.primaries").lower()
     put("space", SPACES.get(space, "" if space in ("unknown", "unspecified") else space.upper()))
     put("fps", _number(p("videofps")))
@@ -124,7 +136,7 @@ def read(told, sure=True):
     vs10 = p("amlogic.vs10.mode")
     if vs10:
         f["vs10"] = "" if vs10.lower() in ("bypass", "off", "none", "disabled") else vs10
-    put("becomes", _becomes(name, (dovi or {}).get("made"), *(eotf, vs10) if sure else ()))
+    put("becomes", _becomes(name, (dovi or {}).get("made"), *((eotf, vs10) + _cb1_out(p)) if sure else ()))
     if p("video.vpmode"):
         f["vp"] = p("video.vpmode").lower() not in ("0", "off", "false", "no", "none", "disabled", "inactive")
     # Its light, as told once for all of it, and picture after picture
@@ -135,6 +147,7 @@ def read(told, sure=True):
     if f["curve"] != "sdr" and p("video.hdr.has.cll"):
         f["hdr10_cll"] = [_number(p("video.hdr.max.cll")), _number(p("video.hdr.max.fall"))]
     put("primaries", light.get("primaries"))
+    _cb1(f)  # what only the CB1 build tells, where Kodi tells nothing
     put("range", {"tv": "range_tv", "limited": "range_tv", "pc": "range_pc", "full": "range_pc"}.get(p("video.color.range").lower()))
     _sound(f, p, label)
     # The box
@@ -142,19 +155,40 @@ def read(told, sure=True):
     if temperature:
         f["temperature"] = "%s %s" % temperature.groups()
     put("cores", [round(float(part)) for part in re.findall(r"#\d+:\s*([\d.]+)%", label("System.CpuUsage"))])
-    for name, part in (("memory", label("System.Memory(used.percent)")), ("cache", label("Player.CacheLevel")), ("video_queue", p("video.queue.level")), ("video_data", p("video.queue.data.level")),
-                       ("audio_queue", p("audio.queue.level")), ("audio_data", p("audio.queue.data.level"))):
+    for name, part in (("memory", label("System.Memory(used.percent)")), ("cache", label("Player.CacheLevel")), ("video_queue", p("video.queue.level") or p("videoqueuelevel")), ("video_data", p("video.queue.data.level") or p("videoqueuedatalevel")),
+                       ("audio_queue", p("audio.queue.level") or p("audioqueuelevel")), ("audio_data", p("audio.queue.data.level") or p("audioqueuedatalevel"))):
         if _part(part) is not None:
             f[name] = _part(part)
     # From one second to the next
     frames = re.match(r"(\d+) - (\d+) - (\d+)", p("amlogic.video.fps.info"))
     if frames:
         f["frames"] = [int(count) for count in frames.groups()]  # those that came, those shown, those dropped, in a second
-    put("rate", _number(p("video.live.bit.rate")) / 1e6)
     put("rate_told", _number(label("VideoPlayer.VideoBitrate")) / 1e3)
+    # The player's live bitrate; where this Kodi has none (LibreELEC x86), the video's own, as it tells it
+    put("rate", _number(p("video.live.bit.rate")) / 1e6 or _live(p("videolivebitrate")) or f.get("rate_told", 0))
     put("time", _seconds(label("Player.Time(hh:mm:ss)")))
     put("length", _seconds(label("Player.Duration(hh:mm:ss)")))
     return f
+
+
+def _cb1_out(p):
+    """What goes out, in the words of the CB1 build. Kodi's label of it (videooutputhdrtype) is what the box does, and it comes alone when
+    it tells something; the panel's own (DV.SignalIntent, DV.Mode) say what CB1 itself made of the video, and are only the fallback."""
+    kodi = p("videooutputhdrtype")
+    if kodi:
+        return (kodi,)
+    try:
+        import xbmc
+    except ImportError:
+        return ()
+    told = lambda name: (xbmc.getInfoLabel("Window(playerprocessinfo).Property(DV.%s)" % name) or "").strip()  # noqa: E731
+    told = {name: "" if text.startswith("Window(") else text for name, text in ((name, told(name)) for name in ("SignalIntent", "SignalDisplay", "Mode"))}
+    sig, mode = (told["SignalIntent"] + " " + told["SignalDisplay"]).lower(), told["Mode"].lower()
+    if "tv-led" in sig or "lldv" in sig:
+        return ("Dolby Vision",)
+    if "dolby" in mode and "native" not in mode and "natív" not in mode:
+        return ("Dolby Vision",)
+    return tuple(word for word in ("HDR10", "SDR", "HLG") if word.lower() in mode)[:1]
 
 
 def _becomes(name, made, *out):
@@ -221,6 +255,96 @@ def _dolby(f, p, dovi, light):
         f["l6_cll"] = [_number(p("video.dovi.l6.max.%s" % which)) for which in ("cll", "fall")]
 
 
+def _cb1_dolby(f, told, pair):
+    """Dolby Vision, as the CB1 build tells it: the profile and its enhancement layer, the metadata's version and level, the light of the
+    frame (L1), the mastering display and the brightest light of the film (L6), and the active picture (L5). What is not told yet."""
+    if any(told.get(key) for key in ("BL", "EL", "RPU")):
+        f["layers"] = [[key, told.get(key, "").lower() in ("yes", "igen", "true")] for key in ("BL", "EL", "RPU")]
+    profile = told.get("Profile", "")[:1]
+    if profile.isdigit() and not f.get("profile"):
+        layer = "FEL" if "FEL" in told.get("FEL", "").upper() and "MEL" not in told.get("FEL", "").upper() else "MEL" if "MEL" in told.get("FEL", "").upper() else ""
+        f["profile"] = (profile + " " + layer).strip() if profile == "7" else profile
+    version = re.match(r"CM\s*v?([\d.]+)(?:\s*\(CM\s*([\d.]+)\s*added\))?", told.get("CM", ""))
+    if version and not f.get("version"):
+        if version.group(2):
+            f["version"], f["raised"] = "CM v%s" % (version.group(2) if "." in version.group(2) else version.group(2) + ".0"), True
+            f["version_kind"] = ""
+            f["version_from"] = version.group(1)
+        else:
+            f["version"], f["raised"] = "CM v" + version.group(1), False
+    if told.get("Level", "").isdigit() and not f.get("level"):
+        f["level"] = told["Level"]
+    nits, codes = pair(told.get("L1Nits", "").replace("|", "/")), pair(told.get("L1PQ", "").replace("|", "/"))
+    if len(nits) == 3 and nits[1] and not f.get("l1"):  # told as the least, the most, the average
+        f["l1"] = [nits[0], nits[2], nits[1]]
+        if len(codes) == 3:
+            f["l1_code"] = [codes[0], codes[2], codes[1]]
+    mastering = pair(told.get("Mastering", "").replace("|", "/"))
+    if len(mastering) == 2 and mastering[0] and not f.get("l6"):
+        f["l6"] = [mastering[1], mastering[0]]
+    cll = pair(told.get("CLL", "").replace("|", "/"))
+    if len(cll) == 2 and cll[0] and not f.get("l6_cll"):
+        f["l6_cll"] = cll
+    edges = pair(told.get("L5", "").replace("|", "/"))  # the left, right, top and bottom of what is not black
+    if len(edges) == 4 and f.get("size") and not f.get("active"):
+        left, right, top, bottom = (int(each) for each in edges)
+        wide, high = f["size"][0] - left - right, f["size"][1] - top - bottom
+        if wide > 0 and high > 0:
+            f["active"] = [wide, high]
+            if top > 2 or bottom > 2:
+                f["bars"], f["aspect"] = [top, bottom], wide / high
+
+
+def _cb1(f):
+    """What the CB1 build of LibreELEC tells in its window properties (picturefacts.cb1()) and Kodi has no label for: the bit depth, the
+    primaries and range, the light of HDR10 (MaxCLL, MaxFALL, the mastering display) and the frames dropped. Only what is not told yet."""
+    try:
+        import xbmc
+    except ImportError:
+        return
+    told = {}
+    for name in ("SourceBits", "SourceColour", "SourceLight", "SourceMastering", "DroppedSkipped",
+                 "Profile", "FEL", "Level", "CM", "L1Nits", "L1PQ", "Mastering", "CLL", "L5", "BL", "EL", "RPU", "LinkFormat", "LinkType", "MinimumLinkBits"):
+        text = (xbmc.getInfoLabel("Window(playerprocessinfo).Property(DV.%s)" % name) or "").strip()
+        if text and not text.startswith("Window(") and text != "N/A":
+            told[name] = text
+    pair = lambda text: [_number(part.replace("nits", "").replace("%", "")) for part in text.split("/")]  # noqa: E731
+    if told.get("SourceBits") and not f.get("bits"):
+        f["bits"] = int((re.search(r"\d+", told["SourceBits"]) or re.search(r"0", "0")).group())
+    colour = [part.strip() for part in told.get("SourceColour", "").split("·")]
+    if colour and colour[0]:
+        if not f.get("space"):
+            f["space"] = colour[0]
+        if not f.get("primaries") and f["curve"] != "sdr":
+            f["primaries"] = colour[0]
+        word = colour[-1].lower() if len(colour) > 2 else ""
+        if word and not f.get("range"):
+            f["range"] = "range_tv" if word.startswith(("korl", "limit")) else "range_pc" if word.startswith(("teljes", "full")) else None
+            if not f["range"]:
+                del f["range"]
+    if f["dolby"]:
+        _cb1_dolby(f, told, pair)
+    if f["curve"] != "sdr":
+        light, mastering = pair(told.get("SourceLight", "")), pair(told.get("SourceMastering", ""))
+        if len(light) == 2 and light[0] and not f.get("hdr10_cll"):
+            f["hdr10_cll"] = light
+        if len(mastering) == 2 and mastering[0] and not f.get("hdr10") and f.get("l6") != [mastering[1], mastering[0]]:  # not twice
+            f["hdr10"] = [mastering[1], mastering[0]]  # told as the most, then the least
+    link = told.get("LinkFormat", "")  # what goes out on the cable: "RGB 4:4:4 · 12-bit"
+    form, depth = re.search(r"RGB|YUV ?4\d\d|YCbCr ?4\d\d|4:\d:\d", link), re.search(r"(\d+)-bit", link)
+    if form and not f.get("signal"):
+        digits = "".join(re.findall(r"\d", form.group())) if form.group() != "RGB" else ""
+        f["signal"] = ["YCbCr " + ":".join(digits) if digits else "RGB", int(depth.group(1)) if depth else 0]
+    if told.get("LinkType"):
+        f["link"] = told["LinkType"]
+    bits = re.match(r"(\d+)-bit", told.get("MinimumLinkBits", ""))
+    if bits:
+        f["link_bits"] = int(bits.group(1))
+    dropped = pair(told.get("DroppedSkipped", ""))
+    if len(dropped) == 2:
+        f["dropped"] = int(dropped[0] + dropped[1])
+
+
 def _sound(f, p, label):
     codec = label("VideoPlayer.AudioCodec").lower()
     if not codec:
@@ -235,24 +359,28 @@ def _sound(f, p, label):
         f["channels"] = " ".join(names)
     elif count in CHANNELS:  # sent on as it is, Kodi does not name them: those of such a sound
         f["channels"] = CHANNELS[count][1]
-    objects = int(_number(p("audio.object.count")))
+    objects = int(_number(p("audio.object.count")) or _number(p("audiobedobjects")))
     if objects:
         f["objects"] = objects
-        bed = " + ".join(part.strip() for part in p("audio.object.layout").split("+") if part.strip() and "object" not in part.lower())
+        bed = " + ".join(part.strip() for part in (p("audio.object.layout") or p("audiobedlayout")).split("+") if part.strip() and "object" not in part.lower())
         if bed:
             f["bed"] = bed
     if kind.startswith(WHOLE) and _number(p("audiobitspersample")):
         f["sound_bits"] = int(_number(p("audiobitspersample")))
+    source = p("audiosourceformat")  # "24-bit / 48 kHz": what the sound is, not the 8 bits of the frames it is sent in
+    depth = re.search(r"(\d+)-bit", source)
+    if depth:
+        f["sound_bits"] = int(depth.group(1))
     hertz = _number(p("audiosamplerate"))
     if hertz:
         f["hertz"] = hertz / 1000
     if p("audiodecoder"):
         f["direct"] = p("audiodecoder").startswith("pt-")
-    if _number(p("audio.live.bit.rate")):
-        f["sound_rate"] = _number(p("audio.live.bit.rate")) / 1e6
+    if _live(p("audiolivebitrate")) or _number(p("audio.live.bit.rate")):
+        f["sound_rate"] = _number(p("audio.live.bit.rate")) / 1e6 or _live(p("audiolivebitrate"))
     if _number(label("VideoPlayer.AudioBitrate")):
         f["sound_told"] = _number(label("VideoPlayer.AudioBitrate")) / 1e3
-    spoken = re.findall(r"(-?\d+) dB", p("audio.dialnorm.plain"))
+    spoken = re.findall(r"(-?\d+) ?dB", p("audio.dialnorm.plain") or p("audiodialoguelevel") or p("audiodialnorm"))
     if spoken:
         f["dialogue"] = [int(each) for each in spoken[:2]]
     for name, key in (("language", "AudioLanguage"), ("subtitles", "SubtitlesLanguage")):
@@ -266,6 +394,7 @@ class Watch:
     def __init__(self):
         self.rates = collections.deque(maxlen=PAST + 1)
         self._sums = {"rate": [0.0, 0], "sound_rate": [0.0, 0]}  # those seen so far, how many
+        self._count = None  # the frames lost, as the build counts them
         self.lost, self._quiet, self._dropped = 0, None, None  # until when those mean nothing; when the last was
         self._seen = None  # (the video's time, when, whether it was held)
 
@@ -285,6 +414,13 @@ class Watch:
             if frames and at > self._quiet and frames[2] and frames[0]:
                 self.lost, self._dropped = self.lost + frames[2], at
         found = dict(f, rates=list(self.rates), goes="held" if held else "going")
+        if "dropped" in f and not frames:  # told by the build as a count since the video began
+            if self._count is not None and f["dropped"] > self._count:
+                self._dropped = at
+            self._count = f["dropped"]
+            found["lost"] = f["dropped"]
+            if not held:
+                found["goes"] = "dropping" if self._dropped is not None and at - self._dropped < FRESH else "smooth"
         if frames:
             found["lost"] = self.lost
             if not held:
@@ -459,14 +595,23 @@ class Text:
                 video.append(_row(name, self(name), value))
         output = [_row(name, self(name), value) for name, value in (
             ("mode", self.mode(f)), ("signal", self.signal(f)), ("transport", self.named(f.get("transport", ""))), ("eotf", self.named(f.get("eotf", "")))) if value]
+        if f.get("link"):
+            output.append(_row("link", self("link"), f["link"]))
+        if f.get("link_bits"):
+            output.append(_row("link_bits", self("link_bits"), self.bits(f["link_bits"])))
         output += self.dolby_rows(f)
         if f["dolby"]:
             if "raised" in f:
                 output.append(self.switch("raised", f["raised"]))
             if f.get("module"):
                 output.append(_row("module", self("module"), f["module"], f.get("module_version", "")))
-            output.append(_row("target", self("target"), self.number(f["target"]) + self.words.many) if f["target"] else _row("target", self("target"), "", self("untold_f")))
-        box = [_row("processor", self("processor"), self.percent(round(sum(f["cores"]) / len(f["cores"]))), cores=f["cores"])] if f.get("cores") else []
+            if f["target"]:
+                output.append(_row("target", self("target"), self.number(f["target"]) + self.words.many))
+            elif not LIVE:  # x86 has no row for what is not told
+                output.append(_row("target", self("target"), "", self("untold_f")))
+        # The load on one line, the cores' bars on the one under it, across the whole width
+        box = ([_row("processor", self("processor"), self.percent(round(sum(f["cores"]) / len(f["cores"])))), _row("processor", "", cores=f["cores"], alone=True)] if LIVE
+               else [_row("processor", self("processor"), self.percent(round(sum(f["cores"]) / len(f["cores"]))), cores=f["cores"])]) if f.get("cores") else []
         if f.get("temperature"):
             box.append(_row("temperature", self("temperature"), f["temperature"]))
         box += self.queues(f, "memory", "cache", "video_queue", "video_data", "audio_queue", "audio_data")

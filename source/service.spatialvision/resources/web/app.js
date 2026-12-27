@@ -2956,7 +2956,7 @@ void main() {
         switchRow({ name: 32032, option: "only_objects", unders: [32372, 32373] }),
       ]],
     ],
-    binaural: () => [
+    binaural: () => option("kodi_binaural") === false ? [] : [ // where Kodi has no such sound setting, nothing to choose
       [32567, [
         saidRow(32909), // nobody chooses it: it is there while Kodi plays for headphones
         choiceRow({ name: 32570, option: "binaural_look", values: [1, 2, 0], words: [32573, 32574, 32572], unders: [32576, 32577, 32575], pictures: DOME_PICTURES }),
@@ -2987,8 +2987,10 @@ void main() {
       [32088, [
         switchRow({ name: 32047, option: "count", under: 32394 }),
         switchRow({ name: 32046, option: "logo", under: 32393 }),
+        slideRow({ name: 32963, option: "logo_opacity", least: 0, most: 100, step: 5, text: percent, under: 32964 }),
         shownWhen("logo_inside", choiceRow({ name: 32557, option: "logo_inside", values: [false, true], words: [32549, 32550], unders: [32393, 32551] })),
         switchRow({ name: 32048, option: "channels", under: 32440 }),
+        slideRow({ name: 32965, option: "channels_opacity", least: 0, most: 100, step: 5, text: percent, under: 32966 }),
       ]],
       [32667, [
         slideRow({ name: 32023, option: "infos_opacity", least: 0, most: 100, step: 5, text: percent, under: 32805 }),

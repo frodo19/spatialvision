@@ -208,6 +208,8 @@ class Settings:
                                          stops=LOUDNESS_MADE)  # the speakers' colours as they light up
         self.only_objects = addon.getSettingBool("only_objects")
         self.grid = min(100, max(0, addon.getSettingInt("grid_opacity"))) / 100.0  # « Opacité du quadrillage »
+        self.logo_opacity = min(100, max(0, addon.getSettingInt("logo_opacity"))) / 100.0  # of the format's logo
+        self.channels_opacity = min(100, max(0, addon.getSettingInt("channels_opacity"))) / 100.0  # of "7.1.4" beside it
         self.edge = addon.getSettingBool("room_edge")  # « Contre le bord »
         self.logo = addon.getSettingBool("logo")
         self.inside = addon.getSettingBool("logo_inside")  # it and the channels on the picture surface
@@ -269,7 +271,7 @@ ON_SIDE = "Other." + modules.SIDE_TOLD  # then what is to be seen beside the set
 LOOKS = frozenset((
     "corner", "seat_kind", "room", "frame", "rounded", "size", "cubes", "opacity", "room_opacity", "seat", "screen",
     "lines", "wave", "stands", "always",
-    "object_lines", "sizes", "mixed", "view", "grid", "edge", "inside",
+    "object_lines", "sizes", "mixed", "view", "grid", "edge", "inside", "logo_opacity", "channels_opacity",
     "balls", "loudness", "only_objects", "logo", "channels", "count", "heat", "flat_heat", "object_heat", "heat_colours",
     "heat_custom", "heat_room", "dome", "dome_look", "dome_layers", "headphones", "listener", "layout", "tall",
 ))
@@ -1484,10 +1486,13 @@ class Viewer:
         """The view for headphones is there while Kodi plays for them, and only then: the setting is Kodi's own, never chosen here."""
         self.asked_at = time.monotonic()
         try:
-            on = self._ask("Settings.GetSettingValue", setting=HEADPHONES).get("value") is True  # no such setting in some Kodis: the room
+            value = self._ask("Settings.GetSettingValue", setting=HEADPHONES).get("value")  # no such setting in some Kodis: the room
+            on = value is True
+            addon = xbmcaddon.Addon(ADDON_ID)
+            if addon.getSettingBool("kodi_binaural") != (value is not None):  # the view's settings are there only where Kodi has it
+                addon.setSettingBool("kodi_binaural", value is not None)
             if self.settings is not None and self.settings.binaural == on:
                 return
-            addon = xbmcaddon.Addon(ADDON_ID)
             if addon.getSettingBool("binaural") != on:
                 addon.setSettingBool("binaural", on)
                 log("the view %s, as Kodi's sound" % ("for headphones" if on else "of the room"))
@@ -1840,7 +1845,8 @@ class Viewer:
             return View(st.corner, st.size, st.opacity, st.listener, rounded=st.rounded, layout=st.layout, screen=0.0,
                         edge=st.edge, dome=st.dome, headphones=st.headphones, **placed)
         return View(st.corner, st.size, st.opacity, st.seat, st.seat_kind, rounded=st.rounded, layout=st.layout,
-                    screen=st.screen, room=st.room_opacity, grid=st.grid, edge=st.edge, inside=st.inside, **placed)
+                    screen=st.screen, room=st.room_opacity, grid=st.grid, edge=st.edge, inside=st.inside,
+                    logo_opacity=st.logo_opacity, channels_opacity=st.channels_opacity, **placed)
 
     def _heat_colours(self):
         """The heat map's palette, as heat.palette() takes it: a name, or ["custom", its colours]."""

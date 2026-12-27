@@ -360,13 +360,14 @@ class View:
     def __init__(self, corner="bottomright", size=100, opacity=0.9, seat=1.0, seat_kind="armchair",
                  rounded=True, clock=False, black_room=False, meters=None, layout=None, screen=1.0, room=0.0, grid=1.0,
                  edge=False, inside=False, dome=None, headphones=True, box=None, beside=(), words=None, ground=None, black=True,
-                 notches=True, peaks=True, crowded=False, edged=True, after=None):
+                 notches=True, peaks=True, crowded=False, edged=True, after=None, logo_opacity=1.0, channels_opacity=1.0):
         self.corner, self.size, self.opacity, self.seat, self.seat_kind = corner, size, opacity, seat, seat_kind
         self.screen = screen  # how opaque the picture surface on the front wall is, 0 when hidden
         self.room = room  # how opaque the room itself is (« Opacité de la pièce »): at 1, no film through it
         self.grid = grid  # how opaque its lines are (« Opacité du quadrillage »)
         self.edge = edge  # its outer line, not the window's, is MARGIN from the picture's side (« Contre le bord »): edge_of()
         self.inside = inside  # the logo and the channels on the picture surface, not at the top (« Sur l'image »)
+        self.logo_opacity, self.channels_opacity = logo_opacity, channels_opacity  # of the format's logo, and of the channels beside it
         self.dome = dome  # in place of the room, the binaural view: one of dome.VIEWS (« Angle de vue »)
         self.headphones = headphones  # whether its listener has them (« Casque »)
         self.rounded, self.clock, self.black_room = rounded, clock, black_room
@@ -572,6 +573,11 @@ class Panel:
                 WORDS_AFTER_LOGO), high, "", alignment=CENTER_Y,
         )
         self.titled = ("", "")  # the logo and the words
+        # how opaque the logo and the channels beside it are: a fade that stays, with whatever turns them
+        fade = lambda value: [] if value >= 0.995 else [(  # noqa: E731
+            "conditional", "effect=fade start=%d end=%d time=0 condition=true" % (
+                round(max(0.0, value) * 100), round(max(0.0, value) * 100)))]
+        self._fade_logo, self._fade_words = fade(view.logo_opacity), fade(view.channels_opacity)
         self._inside = surface() if view.inside and not view.full else None  # on the picture surface: _put_inside()
         self.clock = None
         if view.clock:
@@ -752,6 +758,7 @@ class Panel:
             else:
                 calls.append((self._put_words, WORDS_AT))
             calls.append((self._show_logo, path))
+            calls += [(self.logo.setAnimations, self._fade_logo), (self.title.setAnimations, self._fade_words)]
         self.titled = (logo, words)
         self._later(calls + [(self.title.setLabel, words)])
 
@@ -784,7 +791,7 @@ class Panel:
         if shape:
             calls += [(put(self.logo), (spot(x, self.left), spot(top, self.top))),
                       (self.logo.setWidth, max(1, int(round(wide * k)))), (self.logo.setHeight, max(1, int(round(high * k)))),
-                      (self.logo.setAnimations, turned)]
+                      (self.logo.setAnimations, turned + self._fade_logo)]
         if letters:
             start, stand = spot(x + wide + gap, self.left), spot(line, self.top)
             label = int(round(40 * self.skin))  # a line of font13 needs no more
@@ -792,7 +799,7 @@ class Panel:
                        % (round(100 * small), round(100 * small), start, stand))] * (abs(small - 1.0) > 0.005)
             calls += [(put(self.title), (start, int(round(stand - STAND * self.skin - label / 2.0)))),
                       (self.title.setHeight, label), (self.title.setWidth, int(1.6 * letters * self.skin) + 8),
-                      (self.title.setAnimations, turned + zoomed)]
+                      (self.title.setAnimations, turned + zoomed + self._fade_words)]
         return calls
 
     def _show_logo(self, path):

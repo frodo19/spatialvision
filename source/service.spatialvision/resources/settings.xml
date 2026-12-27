@@ -181,9 +181,18 @@
     </category>
     <category id="binaural" label="32567">
       <group id="binaural" label="32567">
+        <setting id="kodi_binaural" type="boolean" label="32568">
+          <level>4</level>
+          <default>true</default>
+          <visible>false</visible>
+          <control type="toggle"/>
+        </setting>
         <setting id="binaural" type="boolean" label="32568">
           <level>4</level>
           <default>false</default>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="toggle"/>
         </setting>
         <setting id="binaural_look" type="integer" label="32570">
@@ -197,6 +206,9 @@
               <option label="32572">0</option>
             </options>
           </constraints>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="spinner" format="string"/>
         </setting>
         <setting id="binaural_base_colours" type="string" label="32784">
@@ -205,6 +217,9 @@
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="edit" format="string"/>
         </setting>
         <setting id="binaural_height_colours" type="string" label="32785">
@@ -213,6 +228,9 @@
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="edit" format="string"/>
         </setting>
         <setting id="binaural_bass_colours" type="string" label="32794">
@@ -221,11 +239,17 @@
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="edit" format="string"/>
         </setting>
         <setting id="binaural_headphones" type="boolean" label="32796">
           <level>4</level>
           <default>true</default>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="toggle"/>
         </setting>
         <setting id="binaural_headphone_colours" type="string" label="32795">
@@ -234,6 +258,9 @@
           <constraints>
             <allowempty>true</allowempty>
           </constraints>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="edit" format="string"/>
         </setting>
         <setting id="binaural_view" type="integer" label="32578">
@@ -248,6 +275,9 @@
               <option label="32538">4</option>
             </options>
           </constraints>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="spinner" format="string"/>
         </setting>
         <setting id="binaural_listener" type="integer" label="32584">
@@ -258,6 +288,9 @@
             <step>5</step>
             <maximum>100</maximum>
           </constraints>
+          <dependencies>
+            <dependency type="visible" setting="kodi_binaural">true</dependency>
+          </dependencies>
           <control type="slider" format="integer">
             <formatlabel>14047</formatlabel>
             <popup>false</popup>
@@ -456,6 +489,32 @@
           </control>
         </setting>
         <setting id="grid_opacity" type="integer" label="32553">
+          <level>4</level>
+          <default>100</default>
+          <constraints>
+            <minimum>0</minimum>
+            <step>5</step>
+            <maximum>100</maximum>
+          </constraints>
+          <control type="slider" format="integer">
+            <formatlabel>14047</formatlabel>
+            <popup>false</popup>
+          </control>
+        </setting>
+        <setting id="logo_opacity" type="integer" label="32963" help="32964">
+          <level>4</level>
+          <default>100</default>
+          <constraints>
+            <minimum>0</minimum>
+            <step>5</step>
+            <maximum>100</maximum>
+          </constraints>
+          <control type="slider" format="integer">
+            <formatlabel>14047</formatlabel>
+            <popup>false</popup>
+          </control>
+        </setting>
+        <setting id="channels_opacity" type="integer" label="32965" help="32966">
           <level>4</level>
           <default>100</default>
           <constraints>

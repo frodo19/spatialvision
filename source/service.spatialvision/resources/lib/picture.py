@@ -67,6 +67,11 @@ class Analysis:
         self._media, self._icon, self._log = media, icon, log
         self.available = capture.available()
         self.decoder = capture.Decoder(folder, log)
+        self.grabber, self._told_of, self._why_told = None, None, None
+        if capture.LIVE and self.available:  # Kodi's own picture, for the processes that measure it (livecapture.py)
+            import livecapture
+            self.grabber = livecapture.Grabber(log)
+            self.grabber.start()
         self.look, self.say, self.language = None, None, "en"
         self._look = None  # as the settings have it: self.look is what is shown
         self.shown = False  # over the video
@@ -218,6 +223,9 @@ class Analysis:
             if self._codec:  # else Kodi is still opening it
                 self._decoder = xbmc.getInfoLabel("Player.Process(videodecoder)")
                 self.facts = picturefacts.read(xbmc.getInfoLabel)
+                if capture.LIVE and path != self._told_of:  # once for each film: what a box says of itself is to be seen in the log
+                    self._told_of = path
+                    self._log("picture analysis (Kodi's own picture): facts=%s cb1=%s" % (self.facts, picturefacts.cb1(xbmc.getInfoLabel)))
 
     def timed(self):
         """Whether the windows over the video have something to show at its moment: tick() is then wanted every EACH seconds."""
@@ -254,6 +262,9 @@ class Analysis:
             self._draw(facts, held, at)
         elif (self.overlay or self.loan) and state != "ready":
             self._close()
+            if state in WHY and state != "none" and self._why_told != self.film:  # it began, then the video said what it is: say why it is gone
+                self._why_told = self.film
+                self.tell_why(state)
         elif self.overlay:
             self.overlay.counted(None)  # away from the film's window, there is none
             self.overlay.drawn(False)
@@ -333,6 +344,8 @@ class Analysis:
 
     def _lent(self, facts):
         """Has the video chip draw the picture, if it may; None if that is not known yet."""
+        if capture.LIVE:  # no video chip to lend: the picture is drawn from the copy
+            return False
         view, kind = self.look["view"], self.chip.kind(facts["curve"], "dovi" in facts)
         own = self.look["layout"] == "own" and view and self.look["room"]
         if self.look["layout"] != "full" and not own or own and self.layer.whole:  # with the 3D view, an upper layer is too much for the box
@@ -374,6 +387,8 @@ class Analysis:
         self.leave()
         self.layer.wait()
         self.decoder.want(False)
+        if self.grabber:
+            self.grabber.end()
 
 
 def icon(addon):

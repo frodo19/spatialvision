@@ -21,6 +21,12 @@ from words import LANGUAGES, percent, sayer
 
 TABS = ("general", "speakers", "scene", "binaural", "heat", "window", "picture")
 TAB_WORD = {"speakers": 32362, "scene": 32031, "binaural": 32567, "heat": 32037, "window": 32030, "picture": 32454, "general": 32028}
+try:  # in Kodi, not in the tests on a PC: no tab for the headphones' view where Kodi has no such setting (viewer.Viewer._headphones())
+    import xbmcaddon
+    if not xbmcaddon.Addon("service.spatialvision").getSettingBool("kodi_binaural"):
+        TABS = tuple(name for name in TABS if name != "binaural")
+except Exception:  # noqa: BLE001 - all the tabs, then
+    pass
 OFFSETS = tuple(range(-500, 501, 5))  # the setting offset_ms
 PORTS = (1024, 65535)  # and web_port, from one to the other
 LOOKS = ("scene.sizes",)  # of two looks, neither of them is « off »: the first one is that of a new installation
@@ -170,7 +176,7 @@ class All:
             return [(32012, of("heat", "objects", "flat", "preview")), (32481, of("heat", "palette", *own)), (32669, of("general", "heat_original"))]
         if tab == "window":
             return [(32848, of("window", "corner", "size", "edge")), (32849, of("window", "opacity", "room_opacity", "grid_opacity", "infos_opacity")),
-                    (32029, of("window", "rounded", "logo", "channels"))]
+                    (32029, of("window", "rounded", "logo", "logo_opacity", "channels", "channels_opacity"))]
         if tab == "picture":
             shown, tools = self._picture_rows("display"), self._picture_rows("tools")
             frame = [name for name in ("black", "opacity", "edges", "names", "peak") if name in shown]

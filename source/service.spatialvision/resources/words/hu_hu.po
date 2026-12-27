@@ -1433,8 +1433,8 @@ msgid "HDR analysis: not available for this video format."
 msgstr "HDR-elemzés: ennél a videoformátumnál nem érhető el."
 
 msgctxt "#32504"
-msgid "HDR analysis: not for Dolby Vision profile 5."
-msgstr "HDR-elemzés: Dolby Vision 5-ös profilnál nincs."
+msgid "HDR analysis: not available while the picture is sent as Dolby Vision. Use HDR10 output."
+msgstr "HDR-elemzés: nincs, amíg a kép Dolby Vision-ként megy ki. Használj HDR10 kimenetet."
 
 msgctxt "#32506"
 msgid "HDR analysis: not available on this box."
@@ -2054,7 +2054,7 @@ msgstr "Akadozó"
 
 msgctxt "#32674"
 msgid "Playing"
-msgstr "Zajlik"
+msgstr "Folyamatban"
 
 msgctxt "#32679"
 msgid "%d frame dropped"
@@ -2711,3 +2711,27 @@ msgstr "Narancs a P3-hoz, bíbor a Rec.2020-hoz"
 msgctxt "#32909"
 msgid "The binaural view is shown while “Binaural rendering for headphones” is on in Kodi's audio settings"
 msgstr "A binaurális nézet akkor jelenik meg, ha a „Binaural rendering for headphones” be van kapcsolva a Kodi hangbeállításaiban"
+
+msgctxt "#32963"
+msgid "Logo opacity"
+msgstr "Logó opacitása"
+
+msgctxt "#32964"
+msgid "How opaque the format's logo is, from 0 to 100%."
+msgstr "A formátum logójának átlátszatlansága, 0 és 100% között."
+
+msgctxt "#32965"
+msgid "Channels opacity"
+msgstr "Csatornák opacitása"
+
+msgctxt "#32966"
+msgid "How opaque the channel layout (e.g. 7.1.4) beside the logo is, from 0 to 100%."
+msgstr "A logó melletti csatornakiosztás (pl. 7.1.4) átlátszatlansága, 0 és 100% között."
+
+msgctxt "#32967"
+msgid "Connection"
+msgstr "Kapcsolat"
+
+msgctxt "#32968"
+msgid "Min. link depth"
+msgstr "Min. link bit"

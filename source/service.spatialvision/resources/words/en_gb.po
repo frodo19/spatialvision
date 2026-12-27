@@ -1437,7 +1437,7 @@ msgid "HDR analysis: not available for this video format."
 msgstr ""
 
 msgctxt "#32504"
-msgid "HDR analysis: not for Dolby Vision profile 5."
+msgid "HDR analysis: not available while the picture is sent as Dolby Vision. Use HDR10 output."
 msgstr ""
 
 msgctxt "#32506"
@@ -2714,4 +2714,28 @@ msgstr ""
 
 msgctxt "#32909"
 msgid "The binaural view is shown while “Binaural rendering for headphones” is on in Kodi's audio settings"
+msgstr ""
+
+msgctxt "#32963"
+msgid "Logo opacity"
+msgstr ""
+
+msgctxt "#32964"
+msgid "How opaque the format's logo is, from 0 to 100%."
+msgstr ""
+
+msgctxt "#32965"
+msgid "Channels opacity"
+msgstr ""
+
+msgctxt "#32966"
+msgid "How opaque the channel layout (e.g. 7.1.4) beside the logo is, from 0 to 100%."
+msgstr ""
+
+msgctxt "#32967"
+msgid "Connection"
+msgstr ""
+
+msgctxt "#32968"
+msgid "Min. link depth"
 msgstr ""

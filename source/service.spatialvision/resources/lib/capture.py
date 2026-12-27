@@ -57,8 +57,24 @@ PACE = 0.04  # seconds between two that are read, where they are not counted
 STAYS = 0.12  # seconds without another one, at least, after which the one shown is there to stay
 
 
+# Boxes without that chip (LibreELEC on a PC): Kodi's own picture, xbmc.RenderCapture, taken inside Kodi by Grabber (livecapture.py) and
+# left in a folder for the processes that read it. What Kodi shows is the video's own numbers there too (PQ for HDR10, HDR10+ and HLG,
+# the display's for the others), in red, green and blue exactly, so nothing is set right (MATRIX None). Dolby Vision is the exception:
+# Kodi leaves its own colours (IPT) in what it shows, which cannot be measured (picturefacts.why_not).
+LIVE = not os.path.exists(DEVICE) and not any(os.path.exists(PARAMETER % name) for name in DECODERS)
+LIVE_DIR = os.path.join("/dev/shm" if os.path.isdir("/dev/shm") else tempfile.gettempdir(), "spatialvision-live")
+if LIVE:
+    MATRIX = None
+
+
 def available():
-    """Whether this box has what it takes: the device, and a decoder that can be told."""
+    """Whether this box has what it takes: the device, and a decoder that can be told; or, without them, Kodi that takes pictures."""
+    if LIVE:
+        try:
+            import xbmc
+            return hasattr(xbmc, "RenderCapture")
+        except ImportError:
+            return os.path.isdir(LIVE_DIR)  # the processes of this add-on have no xbmc: the service has made the folder
     return os.path.exists(DEVICE) and any(os.path.exists(PARAMETER % name) for name in DECODERS)
 
 
@@ -90,7 +106,7 @@ class Decoder:
 
     def want(self, on):
         """Tell the decoders to keep a copy, or put back what they had. Said once, and whenever it changes."""
-        if on == self._told:
+        if on == self._told or LIVE:
             return
         self._told = on
         try:
@@ -143,11 +159,13 @@ class Decoder:
 
 def told_to(codec):
     """Whether the copy of such a video has to be asked for before it starts."""
-    return codec.lower().startswith(TOLD)
+    return not LIVE and codec.lower().startswith(TOLD)
 
 
 def kept(codec, points):
     """How wide and high the copy is that the decoder keeps: `points`, those of the video, None if they are not known."""
+    if LIVE:
+        return None
     part = 4 if codec.lower().startswith("vp") else 2 if told_to(codec) else 1
     return points and (points[0] // part, points[1] // part)
 
@@ -164,6 +182,8 @@ def colours_of(codec, points):
 
 def size_of(codec, points):
     """How large a copy is worth reading."""
+    if LIVE:
+        return SMALL
     there = kept(codec, points)
     return SHARP if there and there[0] > SMALL[0] else SMALL
 
@@ -250,7 +270,8 @@ class Camera:
     def __init__(self, wide, high, device=DEVICE, own=False, keep=False, there=None, raw=False, colours=None):
         self.wide, self.high, self.own = wide, high, own
         self._device = device or DEVICE
-        self.real = self._real = self._device.startswith("/dev/")
+        self._live = LIVE and not own and (not device or device == DEVICE)
+        self.real = self._real = self._device.startswith("/dev/") and not LIVE
         # A small one in two copies would have fewer colours than the chip is to be asked for: far too few at once stop it for seconds.
         self._paired, self.asked = own and wide >= SHARP[0], lambda: None  # straight.py's
         self.colours = tuple(colours) if colours and self._paired and raw and self._real else None
@@ -283,7 +304,7 @@ class Camera:
                     shared = self._shared and not self._open
                     data = count is not None and shared and self._found(count, last)
                     if not data:
-                        get, began = self._copy if self._real else self._next, time.monotonic()
+                        get, began = self._copy if self._real else self._seen if self._live else self._next, time.monotonic()
                         data = get()
                         if not data and self._straight and self._straight.mixed:  # the video went on meanwhile: that one, then
                             began = time.monotonic()
@@ -482,6 +503,32 @@ class Camera:
         except OSError:
             return []  # this box does not tell
 
+    def _seen(self):
+        """The picture Kodi's own capture (livecapture.py) left for this size, once it is a newer one than the last: b"" after WAIT ms."""
+        mark, name = os.path.join(LIVE_DIR, "want-%dx%d" % (self.wide, self.high)), os.path.join(LIVE_DIR, "frame-%dx%d" % (self.wide, self.high))
+        try:
+            os.makedirs(LIVE_DIR, exist_ok=True)
+            with open(mark, "w"):
+                pass  # wanted now: Grabber takes this size for a few seconds
+        except OSError as err:
+            raise OSError("no place for the pictures: %s" % err)
+        end = time.monotonic() + WAIT / 1000
+        while True:
+            try:
+                with open(name, "rb", buffering=0) as file:
+                    kind, wide, high, its = self._HEAD.unpack(file.read(self._HEAD.size))
+                    if kind == b"picture1" and (wide, high) == (self.wide, self.high) and its != self._number:
+                        data = file.read(self.size)
+                        with open(name, "rb", buffering=0) as again:  # whole, if the number is still the same
+                            if self._HEAD.unpack(again.read(self._HEAD.size))[3] == its and len(data) == self.size:
+                                self._number = its
+                                return data
+            except (OSError, struct.error):
+                pass
+            if time.monotonic() >= end:
+                return b""
+            time.sleep(0.01)
+
     def _next(self):
         with open(self._device, "rb") as file:
             wide, high, count = struct.unpack("<HHH", file.read(6))
@@ -494,6 +541,8 @@ class Camera:
 
 def own(size, device=None, colours=None):
     """What takes pictures of that size in the video's own numbers; None if there are none to be had now. `colours`: as for Camera."""
+    if LIVE:
+        return None
     camera = Camera(*size, device, True, True, raw=True, colours=colours)
     for _ in range(3):
         if camera.take() is not None:

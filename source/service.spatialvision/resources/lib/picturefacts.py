@@ -38,7 +38,9 @@ _said = ["", ""]  # the video it last had a word for, and that
 
 def labels(names, label):
     """{name: what Kodi says}; `label` is xbmc.getInfoLabel."""
-    return {name: (label("Player.Process(%s)" % name) or "").strip() for name in names}
+    told = {name: (label("Player.Process(%s)" % name) or "").strip() for name in names}
+    # Kodi without such a label gives the label's own text back.
+    return {name: "" if text == "Player.Process(%s)" % name else text for name, text in told.items()}
 
 
 def _number(text):
@@ -95,6 +97,16 @@ def _profile(number, main):
     return "" if number in ("", "0") else number + ("." + main if number in ("8", "9", "10") and main not in ("", "0") else "")
 
 
+CB1 = ("Profile", "CLL", "UsedHDRCLL", "UsedHDRMax", "UsedHDRMin", "UsedHDRStatic", "HDR10Target", "HDR10PlusMaxSCL", "L1PQ", "L1Nits")
+
+
+def cb1(label):
+    """What the CB1 build of LibreELEC says of the video, in the window properties service.cb1.ppi's README lists (DV.*): {name: text}, only
+    those told. Kodi there has none of the Player.Process labels read() looks for."""
+    told = {name: (label("Window(playerprocessinfo).Property(DV.%s)" % name) or "").strip() for name in CB1}
+    return {name: text for name, text in told.items() if text and not text.startswith("Window(")}
+
+
 def read(label):
     """The facts, for scopes.fact_rows() and the web page: {"curve", "name", "size", "primaries", "mastering",
     "cll", "fall", "dovi", "points": how wide and high it is}, those not told left out."""
@@ -125,6 +137,11 @@ def read(label):
     space = _space(told["video.hdr.colour.primaries"], "" if facts["curve"] != "sdr" else told["video.color.primaries"])
     low, most = _number(told["video.hdr.min.lum"]), _number(told["video.hdr.max.lum"])
     cll, fall = _number(told["video.hdr.max.cll"]), _number(told["video.hdr.max.fall"])
+    mine = cb1(label) if capture.LIVE else {}
+    if mine and not (cll or most):  # CB1's own words for it, where they sound right: a peak between 50 and 10000 nits
+        cll = _number(mine.get("CLL", mine.get("UsedHDRCLL", "")))
+        if 50 <= _number(mine.get("UsedHDRMax", "")) <= 10000:
+            low, most = _number(mine.get("UsedHDRMin", "")), _number(mine["UsedHDRMax"])
     if dolby or made:
         dovi = facts["dovi"] = {"profile": profile or now}
         if made:
@@ -148,6 +165,11 @@ def read(label):
             cll, fall = _number(told["video.dovi.l6.max.cll"]), _number(told["video.dovi.l6.max.fall"])
         if _number(told["video.dovi.source.max.nits"]):
             low, most = _number(told["video.dovi.source.min.nits"]), _number(told["video.dovi.source.max.nits"])
+    if mine and dolby:
+        if not facts["dovi"]["profile"] and mine.get("Profile", "")[:1].isdigit():
+            facts["dovi"]["profile"] = mine["Profile"]
+        if _number(mine.get("HDR10Target", "")) > 0:  # told only while the box turns Dolby Vision into HDR10
+            facts["converted"] = True  # what Kodi shows is HDR10, not Dolby Vision's own colours
     if space:
         facts["primaries"] = space
     if most:
@@ -209,6 +231,8 @@ def why_not(facts, codec, decoder=""):
     """Why this video cannot be measured: "codec" (no copy of it is kept: `decoder`, as Kodi calls it, is not the chip's, or
     not one that can be asked), "profile" (Dolby Vision 5: its colours are told in a way of its own), or ""."""
     codec, decoder = codec.lower(), decoder.lower()
+    if capture.LIVE:  # Kodi's own picture: any decoder gives it, but not Dolby Vision's own colours (unless the box turns it into HDR10)
+        return "profile" if facts.get("dovi") and not facts["dovi"].get("made") and not facts.get("converted") else ""
     if codec and (codec.startswith(WITHOUT) or not (decoder.startswith("am") if decoder else codec.startswith(WITH))):
         return "codec"
     if facts.get("dovi", {}).get("profile", "").split(".")[0] == "5":
