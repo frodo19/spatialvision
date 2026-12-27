@@ -25,10 +25,30 @@ BEHIND, FURTHER = 9.0, 13.0  # seconds around the picture for which leads are ke
 QUICK, SLOW = 0.4, 0.6  # seconds between two times told: in a film, and in a menu
 
 
+class Folder:
+    """A disc's files by their names within it, as "BDMV/STREAM/00001.m2ts"; udf.Image has the same calls."""
+
+    def __init__(self, root):
+        self._root = root
+
+    def open(self, name):
+        return open(os.path.join(self._root, *name.split("/")), "rb", buffering=1 << 18)
+
+    def names(self, folder):
+        return os.listdir(os.path.join(self._root, *folder.split("/")))
+
+    def size(self, name):
+        return os.path.getsize(os.path.join(self._root, *name.split("/")))
+
+    def close(self):
+        pass
+
+
 class Playlist:
-    def __init__(self, path):
+    def __init__(self, path, shelf=None):
+        """`shelf`: where the disc's files are, `path` then being its name within the disc."""
         self.path = path
-        with open(path, "rb") as source:
+        with shelf.open(path) if shelf else open(path, "rb") as source:
             data = source.read()
         if data[:4] != b"MPLS":
             raise ValueError("not a Blu-ray playlist")
@@ -37,6 +57,7 @@ class Playlist:
         self.items = []  # (stream's name, time in it at which it starts, same for its end, film time)
         self.seconds = 0.0
         self.languages = {}  # of the streams, by number
+        self.videos = []  # (the stream's number, its kind, pictures a second as a number too)
         pos = at + 10
         for _ in range(count):
             size, = struct.unpack_from(">H", data, pos)
@@ -60,6 +81,8 @@ class Playlist:
             pos += 1 + data[pos]
             if number >= videos and entry[:1] == b"\1":
                 self.languages[entry[1] << 8 | entry[2]] = about[2:5].decode("latin-1")
+            elif entry[:1] == b"\1" and len(about) > 1:
+                self.videos.append((entry[1] << 8 | entry[2], about[0], about[1] & 15))
 
 
 class PlaylistFile:
@@ -92,9 +115,9 @@ class PlaylistFile:
                     yield since + when - first, unit
 
 
-def entry_points(path):
+def entry_points(path, shelf=None):
     """[(time, packet)] at which a stream can be entered, from its .clpi file."""
-    with open(path, "rb") as source:
+    with shelf.open(path) if shelf else open(path, "rb") as source:
         data = source.read()
     at, = struct.unpack_from(">I", data, 16)
     top = at + 6
@@ -127,10 +150,14 @@ class Leads:
     ahead by as much, 0.7 s on some discs.
     """
 
-    def __init__(self, path, now):
+    def __init__(self, path, now, shelf=None):
+        """`shelf`(): opens the disc's files, `path` then being the playlist's name within it; done aside, as it may take a while."""
         self.now = now  # the picture's time, kept current by the owner
-        self._playlist = Playlist(path)
-        self._root = os.path.dirname(os.path.dirname(path))
+        self._shelf = shelf
+        if not shelf:
+            self._playlist, path = Playlist(path), "BDMV/PLAYLIST/" + os.path.basename(path)
+            self._files = Folder(os.path.dirname(os.path.dirname(os.path.dirname(self._playlist.path))))
+        self._path = path
         self._known = {}  # (stream's name, packet) -> its leads, see TsFile.first_over
         self._around = [], []  # film times around now, and their leads
         self._stop = threading.Event()
@@ -149,6 +176,18 @@ class Leads:
         return leads[number] if number >= 0 and when < times[-1] + 2.0 else None
 
     def _run(self):
+        if self._shelf:
+            try:
+                self._files = self._shelf()
+                self._playlist = Playlist(self._path, self._files)
+            except Exception:  # noqa: BLE001 - an odd disc: it goes without
+                return
+        try:
+            self._go_along()
+        finally:
+            self._files.close()
+
+    def _go_along(self):
         points = {}
         looked_at = None
         while not self._stop.wait(0.1):
@@ -161,7 +200,7 @@ class Leads:
                     continue
                 try:
                     if name not in points:
-                        points[name] = entry_points(os.path.join(self._root, "CLIPINF", name + ".clpi"))
+                        points[name] = entry_points("BDMV/CLIPINF/" + name + ".clpi", self._files)
                     low = bisect.bisect_left(points[name], (max(first - 0.01, now - BEHIND + first - since),))
                     high = bisect.bisect_left(points[name], (min(last, now + FURTHER + first - since),))
                     here = [(since + when - first, when, place) for when, place in points[name][low:high]]
@@ -180,7 +219,7 @@ class Leads:
     def _look(self, name, wanted):
         if not wanted:
             return
-        with open(os.path.join(self._root, "STREAM", name + ".m2ts"), "rb", buffering=0) as source:
+        with self._files.open("BDMV/STREAM/" + name + ".m2ts") as source:
             film = TsFile(source)
             # The picture first, then what Kodi has read ahead.
             for _, when, place in sorted(wanted, key=lambda each: (each[0] < self.now, each[0])):
@@ -224,9 +263,11 @@ def open_streams(root):
 
 
 class Disc:
-    def __init__(self, root, streams=open_streams):
+    def __init__(self, root, streams=open_streams, shelf=None):
+        """`streams`: which of its streams Kodi has open, None where that cannot be told; `shelf`(): opens the disc's files,
+        where they are not in a folder of this machine."""
         self.root = root
-        self._open_streams = streams
+        self._open_streams, self._shelf = streams, shelf
         self._playlists = None
         self._last = None
         self._told, self._told_at = None, 0.0
@@ -235,13 +276,28 @@ class Disc:
         threading.Thread(target=self._read, daemon=True).start()  # there may be hundreds
 
     def _read(self):
-        folder, found = os.path.join(self.root, "BDMV", "PLAYLIST"), []
-        for name in sorted(os.listdir(folder)):
+        folder, found, sizes = os.path.join(self.root, "BDMV", "PLAYLIST"), [], {}
+        try:
+            files = self._shelf() if self._shelf else None
+            names = files.names("BDMV/PLAYLIST") if files else os.listdir(folder)
+        except Exception:  # noqa: BLE001 - not a disc that can be read: none of them is on, then
+            return
+        for name in sorted(names):
             if name.lower().endswith(".mpls"):
                 try:
-                    found.append(Playlist(os.path.join(folder, name)))
+                    found.append(Playlist("BDMV/PLAYLIST/" + name, files) if files else Playlist(os.path.join(folder, name)))
                 except (OSError, ValueError, IndexError, struct.error):
                     pass  # the others may do
+        if files:
+            # Which streams Kodi has open cannot be told: of those that last as long, the one with the most in it comes first.
+            for each in found:
+                for name in {name for name, *_ in each.items} - set(sizes):
+                    try:
+                        sizes[name] = files.size("BDMV/STREAM/" + name + ".m2ts")
+                    except OSError:
+                        sizes[name] = 0
+            found.sort(key=lambda each: -sum(sizes[name] for name in {name for name, *_ in each.items}))
+            files.close()
         self._playlists = found
 
     def in_menu(self, told, at, paused):
@@ -264,9 +320,12 @@ class Disc:
         """The path of the playlist that is on, None when that cannot be told."""
         if not self._playlists:
             return None
+        fitting = [each for each in self._playlists if abs(each.seconds - seconds) < 0.05]
+        if not self._open_streams:
+            self._last = (fitting or [None])[0]
+            return self._last and self._last.path
         names = self._open_streams(self.root)
-        fitting = [each for each in self._playlists if abs(each.seconds - seconds) < 0.05
-                   and any(name in names for name, *_ in each.items)]
+        fitting = [each for each in fitting if any(name in names for name, *_ in each.items)]
         if self._last not in fitting:
             # Kodi reads some seconds ahead of the picture.
             here = [each for each in fitting if any(

@@ -22,7 +22,7 @@ import subprocess
 import sys
 import time
 
-PERIOD = 0.02  # seconds between two lines of events
+PERIOD = 0.05  # seconds after which there is a line of events, be it told nothing meanwhile: as often as it is, else
 LOOK_EVERY = 1.0  # seconds between two looks at the spare process, and at the memory left for it
 GIVE_UP = 120.0  # seconds without one, after one stopped by itself
 
@@ -36,7 +36,7 @@ class News:
 
     def __init__(self, start, log):
         self.events = collections.deque()
-        self.label, self.error = "", None
+        self.label, self.error, self.over = "", None, False
         self.fed_until, self.has_objects = start, False
         self._log = log
 
@@ -45,7 +45,7 @@ class News:
             self._log(text)
         self.events.extend(news.get("events", ()))
         self.fed_until = news["fed_until"]
-        self.label, self.error = news["label"], news["error"]
+        self.label, self.error, self.over = news["label"], news["error"], news["over"]
         self.has_objects = news["has_objects"]
 
 

@@ -11,12 +11,13 @@ No Kodi import here. The table is made by tools/make_fog.py.
 import array
 import collections
 import functools
+import json
 import math
 import struct
 import zlib
 
 import scene as s
-from heat import EASE, FULL, MOMENTS, _chunk, _shared, _windows, palette
+from heat import EASE, FULL, MOMENTS, _chunk, _shared, _windows, palette, unpack
 from scene import SILENT_DB
 
 CUBE = 0.075  # what is at ear height is that high, see scene.lifted()
@@ -70,10 +71,11 @@ class Speakers:
     """How loud it is at each of the places: each sound where it is heard, as loud as its meter says. What two
     neighbours play alike is heard from in between, and no more from the two (heat._shared)."""
 
-    def __init__(self, room=None):
-        self._mix = room is None  # the original mix: each object where the film has it, in today's room
-        self._room = room or s.Layout(s.STANDARD)
-        self._spots = dict(enumerate(self._room.places))
+    def __init__(self, room=None, bass=None):
+        """`bass`: where the bass is heard from, None for the room's subwoofers."""
+        self._mix = room is None  # the original mix: each sound where the film has it (scene.Mix)
+        self._room = room or s.Mix()
+        self._spots = {number: bass if bass and number in self._room.subs else place for number, place in enumerate(self._room.places)}
         self._pairs = self._room.neighbours(wide=True)
         self._aims = set(self._room.aims)
         self.levels = [SILENT_DB] * len(PLACES)  # dB
@@ -107,11 +109,36 @@ class Speakers:
         """[(number of a place, part of the power)] of a sound that Atmos has there."""
         found = self._drawn.get(place)
         if found is None:
-            found = _spread([(s.in_studio(*place), 1.0)] if self._mix else self._room.heard_from(*place))
+            found = _spread([(self._room.drawn(*place), 1.0)] if self._mix else self._room.heard_from(*place))
             if len(self._drawn) >= 8192:
                 self._drawn.clear()
             self._drawn[place] = found
         return found
+
+
+class Run:
+    """How loud it is at each of the places, from one film time to the next."""
+
+    def __init__(self, room=None, bass=None):
+        self._how = room, bass
+        self.restart()
+
+    def restart(self):
+        """What was heard so far is over: the film was sought."""
+        self._at, self._speakers = None, Speakers(*self._how)
+
+    def at(self, scene, when):
+        """[dB] at that film time."""
+        if self._at is None or not 0.0 <= when - self._at <= RUN_UP:
+            self.restart()
+            self._at = when - RUN_UP
+        count = max(1, math.ceil((when - self._at) / LONGEST - 0.01))
+        seconds = (when - self._at) / count
+        for _ in range(count if seconds > 0.0 else 0):
+            self._at += seconds
+            self._speakers.step(scene, self._at, seconds)
+        self._at = when
+        return self._speakers.levels
 
 
 def one_speaker(room, aims, place):
@@ -199,15 +226,17 @@ class Fog:
         original mix, in today's room."""
         self._room = room
         with open(path, "rb") as file:
-            file.readline()  # what there is in it
-            table = memoryview(zlib.decompress(file.read()))
+            about = json.loads(file.readline())
+            table = memoryview(unpack(file.read()))
         take = _Taker(table)
         self._kernels = [
             _number(array.array("I", array.array("H", bytes(take(CELLS * 2)))).tobytes()) for _ in PLACES
         ]
         self._tint = _number(take(CELLS))
         self._smoke = [[bytes(take(CELLS)) for _ in range(PHASES)] for _ in DRIFTS]
-        mask = bytes(take(DOTS))
+        # What of it is within the room: one table is for all the frames of a room seen in another view (tools/make_fog.py)
+        masks = {frame: bytes(take(DOTS)) for frame in about.get("masks", ("",))}
+        mask = masks.get("raised" if s.TALL and s.FRAME == "wide" else s.FRAME) or next(iter(masks.values()))
         self._inside = _number(bytes(255 if each else 0 for each in mask))
         self._mask = _number(mask)
         self._tables(palette(colours))
@@ -230,8 +259,7 @@ class Fog:
 
     def restart(self):
         """What was heard so far is over: the film was sought."""
-        self._at = None
-        self._speakers = Speakers(self._room)
+        self._run = Run(self._room)
 
     def recolour(self, colours):
         """Other colours from the next picture on, all that was heard kept (showcase.py)."""
@@ -241,19 +269,9 @@ class Fog:
         """The picture for that film time; None if nothing is known then."""
         if not scene.complete():
             return None
-        if self._at is None or not 0.0 <= when - self._at <= RUN_UP:
-            self.restart()
-            self._at = when - RUN_UP
-        count = max(1, math.ceil((when - self._at) / LONGEST - 0.01))
-        seconds = (when - self._at) / count
-        for _ in range(count if seconds > 0.0 else 0):
-            self._at += seconds
-            self._speakers.step(scene, self._at, seconds)
-        self._at = when
-        return self._fog(when)
+        return self._fog(when, self._run.at(scene, when))
 
-    def _fog(self, when):
-        levels = self._speakers.levels
+    def _fog(self, when, levels):
         powers = [10.0 ** (level / 10.0) for level in levels]
         bits = 31 - PEAK - math.ceil(math.log2(sum(powers)))  # so that no sum is too large
         weights = [round(power * 2.0 ** bits) if power > 1.1e-7 else 0 for power in powers]  # SILENT_DB is 1e-7

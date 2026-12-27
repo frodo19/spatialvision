@@ -63,7 +63,7 @@ class Track:
         self.codec = self.name = ""
         self.language = "eng"
         self.default = True
-        self.prefix = b""  # bytes the muxer stripped from every frame
+        self.prefix = self.private = b""  # bytes the muxer stripped from every frame, and what its codec needs to be told
         self.zlib = False
         self.frame_seconds = 0.0  # one frame's length, when the file says it
         for ident, value in _children(data):
@@ -77,6 +77,8 @@ class Track:
                 self.name = value.rstrip(b"\0").decode("utf-8", "replace")
             elif ident in (0x22B59C, 0x22B59D):
                 self.language = value.rstrip(b"\0").decode("ascii", "replace")
+            elif ident == 0x63A2:
+                self.private = bytes(value)
             elif ident == 0x23E383:
                 self.frame_seconds = _uint(value) / 1e9
             elif ident == 0x88:
@@ -192,8 +194,11 @@ class MkvFile:
         self._cues = []
         if self._cues_at is None:
             return
-        self.f.seek(self._cues_at)
-        ident, size = self._header()
+        try:
+            self.f.seek(self._cues_at)
+            ident, size = self._header()
+        except EOFError:  # the file's end is not there: it is still being copied, or damaged
+            return
         if ident != CUES or size is None:
             return
         # A long film has tens of thousands: only their times are read here.
@@ -213,6 +218,8 @@ class MkvFile:
         """File offset of the last indexed cluster starting at or before `seconds`."""
         if self._cues is None:
             self._load_cues()
+        if not self._cues and seconds > 0 and self.first_cluster is not None:
+            return self._walk_to(seconds)
         for when, rest in reversed(self._cues):
             if when <= seconds:
                 for ident, value in _children(rest):
@@ -220,6 +227,30 @@ class MkvFile:
                     if CUECLUSTERPOS in fields:
                         return self.base + _uint(fields[CUECLUSTERPOS])
         return self.first_cluster
+
+    def _walk_to(self, seconds):
+        """The same in a file without an index: from one cluster to the next, their times alone read."""
+        f, scale, at, best = self.f, self.scale / 1e9, self.first_cluster, self.first_cluster
+        try:
+            while True:
+                f.seek(at)
+                ident, size = self._header()
+                if size is None:
+                    return best
+                end = f.tell() + size
+                while ident == CLUSTER and f.tell() < end:
+                    kind, length = self._header()
+                    if length is None:
+                        return best
+                    if kind == TIMECODE:
+                        if _uint(f.read(length)) * scale > seconds:
+                            return best
+                        best = at
+                        break
+                    f.seek(length, 1)
+                at = end
+        except EOFError:
+            return best
 
     def packets(self, track, start=0.0):
         """Yield (seconds, frame) for one track, from the cluster at `start`.

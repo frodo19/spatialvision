@@ -13,8 +13,27 @@ import struct
 import subprocess
 import tempfile
 import threading
+import time
 
-ENGINE_DIR = "/usr/lib/kodi/omniphony"
+CORELEC_ENGINE = "/usr/lib/kodi/omniphony"  # the engine of the CoreELEC build: part of the system
+LIBREELEC_ENGINE = "/storage/omniphony"  # on LibreELEC the system is read-only: the helper is put in /storage
+
+
+def _engine_dir():
+    """Where the engine helper is: on LibreELEC (its /etc/os-release) in /storage, else where the CoreELEC build has it.
+    Should it not be there, the other place, if it has the helper. By frodo19."""
+    try:
+        with open("/etc/os-release") as release:
+            libreelec = "id=libreelec" in release.read().lower().replace('"', "").split()  # its own name: CoreELEC's says LIBREELEC_ARCH too
+    except OSError:
+        libreelec = False
+    first, other = (LIBREELEC_ENGINE, CORELEC_ENGINE) if libreelec else (CORELEC_ENGINE, LIBREELEC_ENGINE)
+    if not os.path.exists(first + "/omniphony-helper") and os.path.exists(other + "/omniphony-helper"):
+        return other
+    return first
+
+
+ENGINE_DIR = _engine_dir()
 # The cheapest render that starts: the helper insists on two output channels
 # and the panner on three speakers or more, which leaves headphones fed by a
 # handful of virtual speakers. The audio is discarded anyway, so none of them
@@ -28,7 +47,12 @@ LAYOUT = """speakers:
   - { name: "BR", coord_mode: "cartesian", x: 1.0, y: -1.0, z: 0.0, spatialize: false }
 """
 
+_PIECE = struct.Struct("<4sII")  # what each piece the helper gives back begins with, 16 bytes with what is of no use here
 OP_OPEN, OP_FEED, OP_FLUSH, OP_RESET, OP_CLOSE = 1, 2, 3, 4, 5
+
+# How often a second the engine tells how loud each sound is, by the clock and not by the film: it can only after a frame it
+# decoded, every 32 ms with DD+. Decoding in haste, after a start or a seek, two seconds of film would be told in three times.
+METER, HASTY = 40.0, 1000.0
 
 # Matroska codec id -> (engine codec name, decoder bridge)
 CODECS = {
@@ -133,7 +157,7 @@ class Engine:
         # another engine on the default 9000.
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.bind(("127.0.0.1", 0))
-            rx_port = probe.getsockname()[1]
+            self._ear = rx_port = probe.getsockname()[1]
 
         # A directory per session: on exit the engine leaves its live state
         # beside its config, and the next one to open that config would take
@@ -151,9 +175,7 @@ class Engine:
                 "  osc_port: %d\n"
                 "  osc_rx_port: %d\n"
                 "  osc_metering: true\n"
-                # A second, for 10 unless told. The engine can only send after a
-                # frame, every 32 ms with DD+: a little under that catches each.
-                "  meter_rate: 40.0\n"
+                "  meter_rate: %.1f\n"
                 # Gains jump from one block to the next, rather than glide sample by sample:
                 # the sound is not listened to.
                 "  ramp_mode: off\n"
@@ -163,7 +185,7 @@ class Engine:
                 "    hrir_source: saf\n"
                 "    air_absorption: false\n"
                 "    reflections: { enabled: false }\n"
-                "    reverb: { enabled: false }\n" % (ENGINE_DIR, bridge, port, rx_port)
+                "    reverb: { enabled: false }\n" % (ENGINE_DIR, bridge, port, rx_port, METER)
             )
 
         layout = os.path.join(self.work_dir, "layout.yaml")
@@ -175,6 +197,9 @@ class Engine:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            bufsize=1 << 16,
+            # What it leaves among the temporary files, stopped at once as it is, goes away with that directory.
+            env=dict(os.environ, TMPDIR=self.work_dir),
         )
         self.threads = [
             threading.Thread(target=self._read_audio, daemon=True),
@@ -210,21 +235,44 @@ class Engine:
         self._send(OP_RESET)
         self.proc.stdin.flush()
 
+    def measure(self, often):
+        """Have it tell how loud each sound is that often a second from now on (METER). Once it is open: before, it hears
+        nothing. An engine that does not know of it goes on as it was."""
+        address, value = b"/omniphony/control/metering/rate_hz\0,f\0\0", struct.pack(">f", often)
+        try:
+            self.sock.sendto(address + value, ("127.0.0.1", self._ear))
+        except OSError:
+            pass  # closed meanwhile
+
     def _read_audio(self):
-        out = self.proc.stdout
+        """What the helper gives back: the audio itself, not wanted, and here and there what it has to say.
+
+        With TrueHD it comes in 1200 small pieces a second. They are let gather in the pipe for a moment and
+        taken together: read one by one, they cost a tenth of a core."""
+        out, got, at = self.proc.stdout.fileno(), b"", 0
         while True:
-            head = out.read(16)
-            if len(head) < 16:
+            try:
+                more = os.read(out, 1 << 16)
+            except OSError:
                 break
-            if head[:4] == b"OMNI":
-                frames = struct.unpack_from("<I", head, 4)[0]
-                out.read(frames * 8)  # the audio itself, not wanted
-                self.frames_out += frames
-            elif head[:4] == b"OMNS":
-                code, size = struct.unpack_from("<II", head, 4)
-                self.on_status(code, out.read(size).decode("utf-8", "replace"))
-            else:
+            if not more:
                 break
+            got, at = got[at:] + more, max(0, at - len(got))  # what is left, but what of it is to be passed over
+            while at + 16 <= len(got):
+                kind, first, second = _PIECE.unpack_from(got, at)
+                if kind == b"OMNI":
+                    self.frames_out += first
+                    at += 16 + 8 * first
+                elif kind == b"OMNS":
+                    if at + 16 + second > len(got):
+                        break
+                    self.on_status(first, got[at + 16 : at + 16 + second].decode("utf-8", "replace"))
+                    at += 16 + second
+                else:
+                    self.running = False
+                    return
+            if len(more) < 1 << 14:  # else it decodes in haste, and must not wait for room in the pipe
+                time.sleep(0.01)
         self.running = False
 
     def _read_osc(self):

@@ -32,6 +32,7 @@ class Reader:
     """
 
     lacks = None
+    window = WINDOW
 
     def __init__(self, ring, sound):
         self._ring, self._sound = ring, sound
@@ -47,9 +48,9 @@ class Reader:
         self._low = self._high = 0
         self._lose(0)
 
-    def again(self):
-        """Go through all that is there once more: other tracks count now."""
-        self._lose(self._low)
+    def again(self, since=0):
+        """Go through what is there once more, from that place in the file on: something put aside was dropped."""
+        self._lose(max(self._low, since))
 
     def _lose(self, since):
         self._at, self._searched, self._window = None, since, (0, b"")
@@ -88,9 +89,9 @@ class Reader:
         start, data = self._window
         count = min(count, self._high - at)
         if not start <= at <= at + count <= start + len(data):
-            data = self._ring.data(at, min(max(count, WINDOW), self._high - at))
+            data = self._ring.data(at, min(max(count, self.window), self._high - at))
             now = self._ring.look()
-            if now is None or now[0] > at:
+            if now is None or now[0] > at or now[1] < at + len(data):  # the last: it went back meanwhile
                 raise Overtaken
             self._window = start, data = at, data
         return data[at - start : at - start + count]

@@ -25,10 +25,12 @@ import time
 
 import tapmissed
 from engine import CODECS, Engine, room_to_spare
-from feeder import Feeder
+from feeder import HOLE, Feeder
 from tapmkv import MkvReader
 from tapmp4 import Mp4Reader
+from tapshelf import Shelf
 from tapts import TsReader
+from tsaudio import _dolby
 from worker import PERIOD, News
 
 LOOK = 0.02  # seconds between two looks at the buffer, which a fast line fills in 0.3 s
@@ -38,14 +40,22 @@ SEEK = 2.0  # seconds the time told jumps by at once, if it is one
 GIVE_UP = 40.0  # seconds of looking for a film after which there is none to be had
 LACKING = 2.0  # seconds a part of the film has to be missing for it to be read again
 BEHIND, AHEAD = 20.0, 180.0  # seconds of sound kept on both sides of the picture
+# Kodi may keep more of the film: what was dropped is gone through once more so many seconds before the picture gets there, from so
+# many before it on, as no file has pieces longer than that; and after a seek back, what is needed before the picture.
+LATE = 0.6  # seconds
+SOON, AROUND, RUN_UP = 60.0, 15.0, 1.0
 SURE = 2.0  # seconds of sound after which all of the film's tracks have shown up
-HOLE = 0.25  # seconds between two packets that something is missing
 PIECE = 1 << 20
 MARGIN = 64  # bytes read over a piece's end, for what lies across it
 SEARCHERS = 3  # threads
 BIT = 100  # pieces of the less likely kind searched at a time
 FRUITLESS = 3  # the pause between two searches doubles that many times at most, while they find nothing
 FEW = 20  # pieces searched before the buffer in use is looked at again
+DOWNLOADER = "FileCache"  # what Kodi calls the thread that fills a buffer
+STACK = 4096  # bytes of what that thread is at, gone through for who fills the buffer, which has that name in it:
+OBJECT, AFTER, INNER = 1024, 256, 256  # bytes looked through for it, of what comes after it there, and of a buffer
+WATCHED = 0.05  # seconds a buffer just met is watched for, to see whether it is in use
+PAUSES = 0, 0, 0.001, 0.002, 0.004, 0.008, 0.016  # seconds: Kodi may be interrupted just while it writes its notes
 WRITTEN = 1 << 17  # bytes Kodi puts there at once, before it notes what is gone for them
 SMALL = 1 << 16  # bytes: while nobody has told which tracks count, the video's are larger
 KINDS = (MkvReader, Mp4Reader, TsReader)  # of files: one reader for each
@@ -64,8 +74,27 @@ def _known_start(codec, frame):
     if codec == "A_DTS":
         return True if frame[:4] in (SYNCS["A_DTS"], b"\x64\x58\x20\x25") else None
     if frame[:2] == SYNCS["A_AC3"] and len(frame) > 5:
-        return (frame[5] >> 3 > 10) == (codec == "A_EAC3")
+        plus = frame[5] >> 3 > 10
+        if not plus:
+            # In 7.1 as Blu-rays have it, Dolby Digital Plus begins with plain Dolby Digital: 5.1 for players
+            # that know no more. What the other channels need follows, in the same packet.
+            size = _dolby(frame, 0)[0]
+            more = frame[size : size + 6] if size else b""
+            plus = more[:2] == SYNCS["A_EAC3"] and len(more) == 6 and more[5] >> 3 > 10
+        return plus == (codec == "A_EAC3")
     return None
+
+
+def _nice(who):
+    return os.getpriority(os.PRIO_PROCESS, who)
+
+
+def _hurry(nice=0):
+    """Have this thread go before those that are nicer."""
+    try:
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), nice)
+    except OSError:  # not allowed to
+        pass
 
 
 _memmem = ctypes.CDLL(None).memmem
@@ -86,10 +115,11 @@ class Ring:
     def __init__(self, pid, size):
         self.size = size
         self._sizes = size, size // 2
-        self._pid = pid
+        self.pid = pid
         self._mem = os.open("/proc/%d/mem" % pid, os.O_RDONLY)
         with open("/proc/%d/exe" % pid, "rb") as program:
-            wide = program.read(5)[4:] == b"\2"
+            self.wide = wide = program.read(5)[4:] == b"\2"  # of 64 bits
+        self._program = None  # where Kodi's own program is, see _own()
         self._notes = struct.Struct("<qqqQQQ" if wide else "<qqqIII")
         mark = struct.Struct("<QQ" if wide else "<II")
         self._marks = [mark.pack(each, each // 4) for each in self._sizes]
@@ -100,18 +130,20 @@ class Ring:
     def close(self):
         os.close(self._mem)
 
-    def _read(self, at, count):
+    def read(self, at, count):
+        """What is there in Kodi's memory."""
         try:
             return os.pread(self._mem, count, at)
         except OSError:  # not there any more
             return b""
 
-    def _regions(self):
-        with open("/proc/%d/maps" % self._pid) as maps:
+    def _regions(self, heap=False):
+        """(from, up to) of each part of its memory that it writes to; `heap`: of what its first thread was given."""
+        with open("/proc/%d/maps" % self.pid) as maps:
             for line in maps:
                 fields = line.split(None, 5)
                 name = fields[5] if len(fields) > 5 else ""
-                if fields[1] == "rw-p" and (not name or name.startswith(("[heap", "[anon"))):
+                if fields[1] == "rw-p" and (name.startswith("[heap") or not heap and (not name or name.startswith("[anon"))):
                     start, end = fields[0].split("-")
                     yield int(start, 16), int(end, 16)
 
@@ -123,7 +155,7 @@ class Ring:
                 # The C library gives threads their memory by the aligned megabyte, which begins
                 # with: whose it is, the one before, and how much of it is in use.
                 for at in range(-(-start // PIECE) * PIECE, end, PIECE):
-                    head = self._read(at, self._head.size)
+                    head = self.read(at, self._head.size)
                     if len(head) == self._head.size:
                         owner, before, size, _ = self._head.unpack(head)
                         if 0 < owner % PIECE < 64 and before % PIECE == 0 and 0 < size <= PIECE:
@@ -134,11 +166,16 @@ class Ring:
                 ]
         return pieces
 
-    def search(self, pieces):
-        """Where in these such notes are."""
+    def heap(self):
+        """Pieces as places() gives them, of what its first thread was given."""
+        return [(at, min(PIECE + MARGIN, end - at)) for start, end in self._regions(True) for at in range(start, end, PIECE)]
+
+    def hits(self, pieces, marks, since=0, count=0):
+        """[(which mark, where, some bytes)] in these: `count` of them, from so many before it on."""
         pieces, found = list(pieces), []
 
         def look_through():
+            _hurry(_nice(os.getpid()))  # as the process does: only who follows the buffer is in a hurry
             store = bytearray(PIECE + MARGIN)
             view = memoryview(store)
             where = ctypes.addressof(ctypes.c_char.from_buffer(store))
@@ -151,11 +188,17 @@ class Ring:
                     size = os.preadv(self._mem, [view[:size]], at)
                 except OSError:  # not there any more
                     continue
-                for mark in self._marks:
+                for number, mark in enumerate(marks):
                     hit = _memmem(where, size, mark, len(mark))
                     while hit:
-                        if hit - where >= self._lead:
-                            found.append(at + hit - where - self._lead)
+                        first = hit - where - since
+                        if not count:
+                            some = b""
+                        elif 0 <= first <= size - count:
+                            some = bytes(view[first : first + count])
+                        else:
+                            some = self.read(at + first, count)
+                        found.append((number, at + hit - where, some))
                         hit = _memmem(hit + 1, size - (hit + 1 - where), mark, len(mark))
 
         # Both calls let the other threads go on: so many are so many times as quick.
@@ -164,6 +207,83 @@ class Ring:
             thread.start()
         for thread in threads:
             thread.join()
+        return found
+
+    def _own(self):
+        """(from, up to) of Kodi's program in its memory: its objects begin with a place in there."""
+        if not self._program:
+            name = os.readlink("/proc/%d/exe" % self.pid)
+            with open("/proc/%d/maps" % self.pid) as maps:
+                parts = [line.split(None, 1)[0].split("-") for line in maps if line.rstrip().endswith(name)]
+            self._program = min((int(start, 16) for start, _ in parts), default=0), max((int(end, 16) for _, end in parts), default=0)
+        return self._program
+
+    def _words(self, data):
+        return struct.unpack("<%d%s" % (len(data) // (8 if self.wide else 4), "Q" if self.wide else "I"),
+                             data[: len(data) & (~7 if self.wide else ~3)])
+
+    def _at_work(self):
+        """Where the stacks of the threads that fill a buffer are at; None if there is no such thread."""
+        there, folder = None, "/proc/%d/task" % self.pid
+        for thread in os.listdir(folder):
+            try:
+                with open("%s/%s/comm" % (folder, thread)) as file:
+                    if file.read().strip() != DOWNLOADER:
+                        continue
+                there = there or []
+                for _ in range(20):
+                    with open("%s/%s/syscall" % (folder, thread)) as file:
+                        told = file.read().split()
+                    if len(told) > 2:  # else it is running just now
+                        there.append(int(told[-2], 16))
+                        break
+                    time.sleep(0.001)
+            except (OSError, ValueError):  # it ended meanwhile
+                pass
+        return there
+
+    def direct(self):
+        """Where such notes are, by way of the threads that fill the buffers: hundreds of megabytes need not be gone through
+        then. What a thread is at leads to who fills the buffer, that one to the buffer, or to the pair of them of which one is
+        in use. [] if it leads nowhere, None if there is no such thread."""
+        at_work = self._at_work()
+        if at_work is None:
+            return None
+        (begin, end), found, seen, level, name = self._own(), [], set(), [], DOWNLOADER.encode() + b"\0"
+        for at in {each for at in at_work for each in self._words(self.read(at, STACK)) if each > PIECE}:
+            data = self.read(at, OBJECT)
+            hit = data.find(name)
+            if hit >= 0:  # in line with what it is part of
+                level += self._words(self.read(at + hit & ~7, AFTER))
+        for _ in range(2):
+            further = []
+            for at in level:
+                if at in seen or at & 3 or at < PIECE:
+                    continue
+                seen.add(at)
+                data = self.read(at, INNER)
+                words = self._words(data)
+                if not words or not begin <= words[0] < end:
+                    continue
+                for mark in self._marks:
+                    hit = data.find(mark, self._lead)
+                    if hit >= 0 and at + hit - self._lead not in found and self._whole(at + hit - self._lead):
+                        found.append(at + hit - self._lead)
+                further += words[1:]
+            level = further
+        return found
+
+    def _whole(self, at):
+        """Whether these are such notes, and the buffer is there."""
+        notes = self.notes(at)
+        if len(notes) < self._notes.size:
+            return False
+        low, high, read, where, size, _ = self._notes.unpack(notes)
+        return size in self._sizes and 0 <= low <= read <= high <= low + size and all(self.read(each, 1) for each in (where, where + size - 1))
+
+    def search(self, pieces):
+        """Where in these such notes are."""
+        found = [at - self._lead for _, at, _ in self.hits(pieces, self._marks)]
         regions = list(self._regions()) if found else []
         return [at for at in found if self._credible(at, regions)]
 
@@ -178,11 +298,13 @@ class Ring:
 
     def notes(self, at=None):
         """As they are there: other ones whenever the buffer is made use of."""
-        return self._read(at or self.at, self._notes.size)
+        return self.read(at or self.at, self._notes.size)
 
     def look(self, at=None):
         """(from, up to): which part of the file is sure to be there; None if it is none any more."""
-        for _ in range(5):
+        for pause in PAUSES:
+            if pause:
+                time.sleep(pause)
             first, again = self.notes(at), self.notes(at)
             if len(first) < self._notes.size or len(again) < self._notes.size:
                 return None
@@ -200,8 +322,30 @@ class Ring:
     def data(self, position, count):
         """That part of the file; it has to be looked up after whether it still was there."""
         at = position % self.size
-        first = self._read(self._where + at, min(count, self.size - at))
-        return first + self._read(self._where, count - len(first)) if len(first) < count else first
+        first = self.read(self._where + at, min(count, self.size - at))
+        return first + self.read(self._where, count - len(first)) if len(first) < count else first
+
+    def into(self, view, position):
+        """Put as much of the file as that is long there: how much there was."""
+        at = position % self.size
+        first = min(len(view), self.size - at)
+        try:
+            copied = os.preadv(self._mem, [view[:first]], self._where + at)
+            return copied + os.preadv(self._mem, [view[first:]], self._where) if copied == first < len(view) else copied
+        except OSError:  # not there any more
+            return 0
+
+    def left(self, position, count):
+        """What the buffer has at that place, be it of an older part of the file, and its (from, up to) right after."""
+        return self.data(position, count), self.look()
+
+
+class Kept(Shelf, Ring):
+    """The same, what Kodi reads put aside at once: for the sound, which is gone through packet by packet."""
+
+    def __init__(self, pid, size):
+        super().__init__(pid, size)
+        self.begin(Ring(pid, size), room_to_spare)
 
 
 class Sound:
@@ -210,6 +354,7 @@ class Sound:
     def __init__(self):
         self.lock = threading.Lock()
         self._tracks = {}  # number: (places in the file, times, packets)
+        self._past = self._further = None  # what was dropped: up to when, before the picture; (since when, a place before it), after
         self.only = None  # the numbers that count, once known
         self.told = None  # [(number, codec)] of all of its audio tracks, if the file tells them
 
@@ -222,6 +367,8 @@ class Sound:
 
     def add(self, number, place, when, packet):
         """For the one thread that also cuts and trims."""
+        if self._further:  # it comes once more with what was dropped before it: else there were a hole
+            return
         if number not in self._tracks:
             self._tracks[number] = [], [], []
         places, whens, packets = self._tracks[number]
@@ -233,6 +380,7 @@ class Sound:
 
     def cut(self, place):
         """Drop all from that place in the file on, as it is read once more."""
+        self._past = self._further = None
         with self.lock:
             for lists in self._tracks.values():
                 first = bisect.bisect_left(lists[0], place)
@@ -248,9 +396,25 @@ class Sound:
                 lists = self._tracks[number]
                 first = bisect.bisect_left(lists[1], clock - BEHIND)
                 last = bisect.bisect_right(lists[1], clock + AHEAD)
+                if first:
+                    self._past = max(self._past or 0.0, lists[1][first - 1])
+                if last < len(lists[1]):
+                    since = lists[1][last], lists[0][bisect.bisect_left(lists[1], lists[1][last] - AROUND)]
+                    self._further = tuple(map(min, since, self._further or since))
                 for each in lists:
                     del each[last:]
                     del each[:first]
+
+    def lacks(self, clock):
+        """The place in the file from which on it is to be gone through once more, as something was dropped that is needed now; None
+        if nothing was. For the same thread."""
+        if self._past is not None and clock - RUN_UP < self._past:
+            self.cut(0)
+            return 0
+        if self._further and clock + SOON > self._further[0]:
+            place, self._further = self._further[1], None
+            return place
+        return None
 
     def following(self, number, place, start):
         """The packet after that place, or the first one from `start` on: (place, when, packet)."""
@@ -335,9 +499,9 @@ class AnyReader:
         for reader in self._readers:
             reader.forget()
 
-    def again(self):
+    def again(self, since=0):
         for reader in self._readers:
-            reader.again()
+            reader.again(since)
 
 
 class TapFeeder(Feeder):
@@ -358,8 +522,9 @@ class TapFeeder(Feeder):
         while True:
             number = number or self._sound.number_of(self._index, self._codecs)
             after = self._sound.following(number, place, start) if number else None
-            # Seen again each time: a part before it may still come, after a seek.
-            if not after or after[1] > self.feed_to():
+            # Seen again each time: a part before it may still come, after a seek. So one well after the moment asked for
+            # is only begun with once it is about to be heard: it may be from before that seek.
+            if not after or after[1] > (self.feed_to() if place is not None or after[1] < start + LATE else self.clock + LATE):
                 yield start, None
                 continue
             if when is not None and after[1] - when > HOLE:
@@ -457,21 +622,25 @@ class _Told(News):
         self._tap.drop(self._ident)
 
 
-class _Follower(threading.Thread):
-    """Finds the buffer and goes along with it."""
+class Follower(threading.Thread):
+    """Finds the buffer and goes along with it. The sound is taken from it, or else what `reader` does, with a
+    store of its own in the place of `sound` (tapfilm.py)."""
 
-    def __init__(self, pid, size, sound, logs):
+    def __init__(self, pid, size, sound, logs, reader=AnyReader, patience=GIVE_UP, ring=Ring):
         super().__init__(daemon=True)
-        self._ring, self._sound, self._logs = Ring(pid, size), sound, logs
-        self._reader = AnyReader(self._ring, sound)
+        self._ring, self._sound, self._logs = ring(pid, size), sound, logs
+        self._reader, self._patience = reader(self._ring, sound), patience
+        self.over = False  # whether to stop
+        self.quiet = lambda: False  # whether not to search for now: it is not needed, and takes the box some work
         self.clock = self._clock_moved = None
-        self._sure = False  # the buffer was seen in use: what is left of an old one looks the same
+        self.sure = False  # the buffer was seen in use: what is left of an old one looks the same
         self._taken_at = self._searched_at = 0.0
         self._fruitless = 0  # searches in a row that found no other buffer in use
         self._rest = []  # the less likely places still to be searched
+        self._search = self._met = self._met_at = None  # a thread that looks for another buffer, and what it met: {place: (from, up to)}
         self._others = {}  # buffers that are not the one in use: {place: their notes when last seen}
         self._notes, self._used = b"", 0.0  # of the one in use, and when they last changed
-        self.began = self._sought = time.monotonic()
+        self.began = self.sought = time.monotonic()  # the latter: when the film's time last jumped
         self._lacking = None  # since when a part of the film is missing
         self.asks = None  # which one is to be read again
         self._asked = False
@@ -479,7 +648,7 @@ class _Follower(threading.Thread):
     def told(self, clock):
         if clock != self.clock:
             if self.clock is not None and not 0.0 < clock - self.clock < SEEK:
-                self._sought = time.monotonic()
+                self.sought = time.monotonic()
             self.clock, self._clock_moved = clock, time.monotonic()
 
     def give(self, contents):
@@ -496,43 +665,54 @@ class _Follower(threading.Thread):
 
     def run(self):
         told = trimmed = missed = missed_at = 0
-        while True:
+        if isinstance(self._ring, Kept):
+            _hurry()
+        while not self.over:
             if self._ring.at is None and not self._find():
-                self._logs.append("Kodi keeps nothing of this film in its memory: not shown")
+                if not self.over and not self.quiet():
+                    self._logs.append("Kodi keeps nothing of this film in its memory: not shown")
                 return
             self._change_over()
             if not self._reader.step():
                 self._ring.at = None
                 self._reader.forget()
+                self.began = time.monotonic()  # to be looked for as at first
                 continue
             now = time.monotonic()
+            if self.quiet():
+                self.began = now
             self._look_for_gaps(now)
-            self._sure = self._sure or self._reader.moved > self._taken_at
-            early = now - self._sought < STILL or not self._reader.found
+            self.sure = self.sure or self._reader.moved > self._taken_at
+            early = now - self.sought < STILL or not self._reader.found
             # Nothing new, as when the rest of the film is all there already: each search of
             # Kodi's memory takes a tenth of a second or so, so they come further and further apart.
             pause = self._pause() * (1 if early else 2 ** min(self._fruitless, FRUITLESS))
-            if (not self._sure or early and now - self._used > QUIET) and now - self._searched_at > pause:
-                self._fruitless = 0 if self._find(self._ring.at) else self._fruitless + 1
-                self._searched_at = time.monotonic()
-            elif self._sure:
+            if self._search:
+                self._look_at_met()
+            elif (not self.sure or early and now - self._used > QUIET) and now - self._searched_at > pause and not self.quiet():
+                self._search = threading.Thread(target=self._look_beside, args=(self._ring.at,), daemon=True)
+                self._search.start()
+            elif self.sure:
                 self._fruitless = 0
             if not told and self._reader.found:
                 told = True
                 took = now - self.began
                 self._logs.append("the film is found in Kodi's memory after %.1f s" % took)
-            elif not told and now - self.began > GIVE_UP:
+            elif not told and now - self.began > self._patience:
                 self._logs.append("what is streamed is no kind of film that can be read: not shown")
                 return
             if self._reader.missed != missed and now - missed_at > 10.0:
                 missed, missed_at = self._reader.missed, now
                 self._logs.append("Kodi was quicker, %d times so far" % missed)
+            lacks = None if self.clock is None else self._sound.lacks(self.clock)
+            if lacks is not None:
+                self._reader.again(lacks)
             if self.clock is not None and now - trimmed > 1.0:
                 trimmed = now
                 self._sound.trim(self.clock)
                 # The picture goes on, but nothing comes in: is it still that buffer?
                 if now - self._reader.moved > STILL and now - self._clock_moved < 1.0:
-                    self._sure, self._taken_at = False, now
+                    self.sure, self._taken_at = False, now
             time.sleep(LOOK)
 
     def _change_over(self):
@@ -549,25 +729,63 @@ class _Follower(threading.Thread):
                 continue
             self._others[at] = notes
             own = self._ring.at
-            self._ring.at = at
             if before and self._used < now:
+                self._ring.at = at
                 del self._others[at]
                 self._others[own] = self._notes
                 self._notes, self._used = notes, now
                 return
             if not self._reader.found:  # an index may have been read from it meanwhile
+                self._ring.at = at
                 self._reader.step()
-            self._ring.at = own
+                self._ring.at = own
 
-    def _find(self, rather=None):
-        """Look for the buffer; with `rather`, once, and only for another that is in use."""
-        while True:
-            still = {}
-            # All of its memory would take a second or two, and the buffer has to be met early.
-            self._rest = self._rest or self._ring.places(False)
-            found = self._search(self._ring.places(True) + self._rest[-BIT:])
+    def _look_beside(self, own):
+        """Look for another buffer than that one, once, in a thread beside: going along with the one there is must not be
+        held up. It may be made use of again meanwhile, all at once, as after a seek: there is no need of another then."""
+        self._met, found, notes = None, self._ring.direct(), self._ring.notes(own)
+        if not found:
+            found = []
+            self._rest = self._rest or self._ring.places(False)[::-1]
+            pieces = self._ring.places(True) + self._rest[-BIT:]
+            for first in range(0, len(pieces), FEW):
+                found += self._ring.search(pieces[first : first + FEW])
+                if self.over or self._ring.notes(own) != notes:
+                    return
             del self._rest[-BIT:]
-            for at in set(found) - {rather}:
+        met = {at: Ring.look(self._ring, at) for at in set(found) - {own}}
+        self._met = {at: before for at, before in met.items() if before}
+
+    def _look_at_met(self):
+        """Go on with what that thread met, if it is in use."""
+        if self._search.is_alive():
+            return
+        now, met = time.monotonic(), self._met or {}
+        if self._met_at is None:
+            self._met_at = now
+        for at, before in met.items():
+            if at != self._ring.at and self._ring.look(at) not in (before, None):
+                self._take(at, True)
+                self._fruitless = -1
+                met = {}
+                break
+        if met and now - self._met_at < WATCHED:
+            return
+        for at, before in met.items():
+            if before[1] and at != self._ring.at:
+                self._others.setdefault(at, b"")
+        self._fruitless += 1
+        self._search = self._met = self._met_at = None
+        self._searched_at = now
+
+    def _find(self):
+        """Look for the buffer."""
+        if self._search:
+            self._search.join()
+            self._search = self._met = self._met_at = None
+        while not self.over and not self.quiet():
+            still = {}
+            for at in set(self._met_at_all()):
                 before = self._ring.look(at)
                 if not before:
                     continue
@@ -580,25 +798,31 @@ class _Follower(threading.Thread):
             for at, before in still.items():
                 if self._ring.look(at) not in (before, None):
                     return self._take(at, True)
-            if rather is not None:
-                for at in still:
-                    self._others.setdefault(at, b"")
-                return False
             # None changes: the film may be paused, or the buffer full for the moment.
             if len(still) == 1 or still and time.monotonic() - self.began > STILL:
                 return self._take(max(still, key=lambda at: still[at][1]))
-            if time.monotonic() - self.began > GIVE_UP:
+            if time.monotonic() - self.began > self._patience:
                 return False
             time.sleep(self._pause())
+        return False
 
-    def _search(self, pieces):
-        """Where in these a buffer may be. Meanwhile the one in use goes on being filled."""
-        if not self._ring.at:
-            return self._ring.search(pieces)
-        found = []
+    def _met_at_all(self):
+        """Where notes are, of buffers in use or not."""
+        found = self._ring.direct()
+        if found:
+            return found
+        # All of its memory would take seconds, and the buffer has to be met early. The heap, which is first there,
+        # is some threads' own as well: those have no such megabytes.
+        found, self._rest = [], self._rest or self._ring.places(False)[::-1]
+        pieces = self._ring.places(True) + self._rest[-BIT:]
         for first in range(0, len(pieces), FEW):
             found += self._ring.search(pieces[first : first + FEW])
-            self._reader.step()
+            if self.over:
+                return []
+            straight = self._ring.direct()  # there meanwhile, as while Kodi opens the film
+            if straight:
+                return straight
+        del self._rest[-BIT:]
         return found
 
     def _pause(self):
@@ -606,8 +830,8 @@ class _Follower(threading.Thread):
         return min(1.0, max(0.05, (time.monotonic() - self.began) / 20))
 
     def _take(self, at, sure=False):
-        self._sure = sure
         if at != self._ring.at:
+            self.sure = False
             if self._ring.at:
                 self._others[self._ring.at] = self._ring.notes()
             self._others.pop(at, None)
@@ -616,6 +840,7 @@ class _Follower(threading.Thread):
             self._sound.cut(0)
             self._reader.step()
             self._taken_at = time.monotonic()
+        self.sure = sure
         return True
 
 
@@ -640,7 +865,10 @@ def main(pid, size):
     os.nice(5)
     sys.setswitchinterval(0.0005)  # or each look at the buffer waits 5 ms for the other threads
     sound, logs, feeders, codecs, wanted = Sound(), [], {}, [], []
-    follower = _Follower(int(pid), int(size), sound, logs)
+    try:
+        follower = Follower(int(pid), int(size), sound, logs, ring=Kept)
+    except OSError:  # no memory for another process
+        follower = Follower(int(pid), int(size), sound, logs)
     follower.start()
     left = b""
     # An engine takes a quarter of a second to open: one waits beside those in use, for a seek or

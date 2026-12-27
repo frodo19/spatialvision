@@ -48,6 +48,28 @@ def palette(colours):
 # In a film without objects, how opaque the floor is at SILENT_DB, and where the palette begins: what the
 # meters show is seen there too.
 FAINTEST = (0.04, 0.16)
+
+
+def shown(colours, look="sheet"):
+    """The stops of that map: those of the palette; of the floor's, they begin where a speaker is first seen, and its meter's bar
+    begins: at SILENT_DB, faint."""
+    stops = palette(colours)
+    if look not in ("sheet", "balls"):
+        return stops
+    (level, _, _), *rest = stops
+    least, faint = FAINTEST
+    return ((SILENT_DB, least, rest[0][2]), (level, faint, rest[0][2]), *rest)
+
+
+def seen(stops, level):
+    """(opacity, colour) of something that loud."""
+    for (low, faint, dull), (high, strong, bright) in zip(stops, stops[1:]):
+        if level <= high:
+            break
+    part = min(1.0, max(0.0, (level - low) / (high - low)))
+    return faint + (strong - faint) * part, [a + (b - a) * part for a, b in zip(dull, bright)]
+
+
 GREY, FAINT = (96, 108, 122), 0.6  # what a ball is like where nothing is heard: colour, opacity
 MOMENTS = 20  # see scene.MOMENT: those in which two levels have to rise and fall together
 
@@ -73,6 +95,9 @@ NEIGHBOURS = (
     _between((-1.0, 0.0), (-1.0, -1.0)), _between((1.0, 0.0), (1.0, -1.0)),
     _between((-1.0, -1.0), (1.0, -1.0)),
 )
+
+
+BASS = SPEAKERS.index((0.5, 1.0, 0.0))  # which of them plays it
 
 
 def _power(level_db):
@@ -151,7 +176,9 @@ def _heard_room(looks, room, pairs, parts, change):
 class Sources:
     """What is heard, and from where. It falls like the meters, once it is over (scene.FALL)."""
 
-    def __init__(self, room=None):
+    def __init__(self, room=None, bass=None):
+        """`bass`: where that of the original mix is heard from, None for the subwoofer it has on the floor."""
+        self._bass = bass
         self._last, self._at = {}, 0.0
         self._parts = {}  # see _shared()
         self._room = room
@@ -162,6 +189,8 @@ class Sources:
         change = EASE * max(0.0, when - self._at)
         found = (_heard(looks, self._parts, change) if self._room is None else
                  _heard_room(looks, self._room, self._pairs, self._parts, change))
+        if self._bass and BASS in found:
+            found[BASS] = self._bass, found[BASS][1]
         cooled = FALL * max(0.0, when - self._at)
         for which, (place, level) in self._last.items():
             place, now = found.get(which, (place, SILENT_DB))
@@ -190,15 +219,63 @@ def _packed(before, dots, after):
     return b"\x78\x01" + _blank(before) + middle + _blank(after) + b"\x03\x00" + struct.pack(">I", check)
 
 
+def unpack(data):
+    """What a table's file has after its first line (tools/make_heat.py, make_fog.py): packed with xz, or as
+    before, half as well, with zlib."""
+    if data[:6] == b"\xfd7zXZ\0":
+        import lzma
+
+        return lzma.decompress(data)
+    return zlib.decompress(data)
+
+
 def _where(about):
-    """Where in the panel a picture belongs, in its pixels: left, top, width, height."""
-    return tuple(about[name] * about["dot"] for name in ("left", "top", "wide", "high"))
+    """Where in the panel a picture belongs, in its pixels: left, top, width, height. One made for another room seen from
+    the same place (tools: "made", its focal length and its centre) is as much larger or smaller as that room is drawn."""
+    spot = tuple(about[name] * about["dot"] for name in ("left", "top", "wide", "high"))
+    if "made" not in about:
+        return spot
+    import scene
+
+    focal, across, down = about["made"]
+    k = scene._FOCAL / focal
+    return (scene._CENTRE_X + k * (spot[0] - across), scene._CENTRE_Y + k * (spot[1] - down), k * spot[2], k * spot[3])
 
 
 def box(path):
     """The same, told by its table."""
     with open(path, "rb") as file:
-        return _where(json.loads(file.readline()))
+        about = json.loads(file.readline())
+    if "wide" not in about:  # the fog's: all over the panel of the room it was made for
+        import scene
+
+        about.update(left=0, top=0, wide=scene.PANEL_W, high=scene.PANEL_H, dot=1)
+    return _where(about)
+
+
+def where(look, path):
+    """Where in the panel the pictures of that map belong, `path` being its table: the fog's, all over it. Those
+    of the comets: where the room's dots are, and as far beyond as the glow of a comet goes that is at a speaker in
+    a corner of the room drawn (scene.use_room()), those on a wall up high included."""
+    if look != "dots":
+        return box(path)
+    import scene
+
+    if scene.VIEW == "default":
+        left, top, wide, high = box(path)
+    else:  # no table of its own: only what is worked out here
+        left, top, wide, high = scene._CENTRE_X, scene._CENTRE_Y, 0, 0
+    right, bottom = left + wide, top + high
+    for x in (-1.0, 1.0):
+        for y in (-1.0, 1.0):
+            for z in (0.0, 1.0):
+                across, down, near = scene.project(*lifted(x, y, z, Comets.CUBE))
+                size = Comets.HEAD * scene._FOCAL_MADE / scene._DISTANCE * near  # its head's, as in Comets._see()
+                reach = math.ceil(max(1.0, Comets.HALO) * size) + 3  # its tail, as wide next to it, has the wider glow
+                left, right = min(left, math.floor(across) - reach), max(right, math.ceil(across) + reach)
+                top, bottom = min(top, math.floor(down) - reach), max(bottom, math.ceil(down) + reach)
+    left, top = max(0, left), max(0, top)
+    return left, top, min(scene.PANEL_W, right) - left, min(scene.PANEL_H, bottom) - top
 
 
 class _Picture:
@@ -211,7 +288,7 @@ class _Picture:
         self._room = room
         with open(path, "rb") as file:
             self._about = json.loads(file.readline())
-            self._table = zlib.decompress(file.read())
+            self._table = unpack(file.read())
         wide, high = self._about["wide"], self._about["high"]
         self._row, self._size = wide + 1, (wide + 1) * high
         self._paint(colours)
@@ -241,11 +318,7 @@ class _Picture:
 
     def _look(self, level):
         """(opacity, colour) of something that loud."""
-        for (low, faint, dull), (high, strong, bright) in zip(self._colours, self._colours[1:]):
-            if level <= high:
-                break
-        part = min(1.0, max(0.0, (level - low) / (high - low)))
-        return faint + (strong - faint) * part, [a + (b - a) * part for a, b in zip(dull, bright)]
+        return seen(self._colours, level)
 
     def _png(self, dots):
         return self._begin + _chunk(b"IDAT", zlib.compress(dots, 1)) + _chunk(b"IEND", b"")
@@ -293,10 +366,7 @@ class _Flat(_Picture):
     """One of the floor, for a film without objects."""
 
     def _stops(self, colours):
-        """Its colours begin where a speaker is first seen, and its meter's bar begins: at SILENT_DB, faint."""
-        (level, _, _), *rest = palette(colours)
-        least, faint = FAINTEST
-        return ((SILENT_DB, least, rest[0][2]), (level, faint, rest[0][2]), *rest)
+        return shown(colours)
 
     def restart(self):
         self._sources = Sources(self._room)
@@ -605,7 +675,7 @@ def _comet_look(scene, index, when, part):
     place = scene.place(index, when) if level > SILENT_DB else None
     if place is None:
         return None
-    return round(place[0], 3), round(place[1], 3), round(place[2], 3), round(level, 1)
+    return round(place[0], 4), round(place[1], 4), round(place[2], 4), round(level, 1)
 
 
 class Ways:
@@ -616,7 +686,8 @@ class Ways:
     RATE = 12  # looks a second
     TAIL = 1.2  # seconds kept
 
-    def __init__(self):
+    def __init__(self, spare=0.0):
+        self.spare = spare  # seconds it may be asked to go back, at most: it keeps the looks of that much more
         self.restart()
 
     def restart(self):
@@ -636,8 +707,8 @@ class Ways:
             self.fresh = False
             return {}, {}
         now = math.floor(when * self.RATE + 1e-6)
-        fresh = self.at is None or not 0.0 <= when - self.at <= self.TAIL
-        first = now - round(self.TAIL * self.RATE) + 1
+        fresh = self.at is None or not -self.spare <= when - self.at <= self.TAIL
+        first = now - round((self.TAIL + self.spare) * self.RATE) + 1
         if fresh:
             self.restart()
         else:
@@ -658,10 +729,10 @@ class Ways:
             found = index in there and _comet_look(scene, index, when, part)
             if found:
                 heads[index] = found
-        self.at, self.last = when, now
+        self.at, self.last = when, now if fresh else max(now, self.last)
         for index, looks in new.items():
             self.kept.setdefault(index, []).extend(looks)
-        oldest = when - self.TAIL
+        oldest = when - self.TAIL - self.spare
         for index in list(self.kept):
             looks = self.kept[index]
             if looks[0][0] / self.RATE < oldest:
@@ -671,6 +742,35 @@ class Ways:
                 else:
                     del self.kept[index]
         return heads, new
+
+
+def chains(kept, heads, when):
+    """[[(x, y, z as shown, how wide of the room's width, how bright, 0 to 1, dB, whether the head)]] of each object, its way
+    from the oldest look on (Ways): its tail goes back no further than a jump."""
+    found, far = [], Comets.BREAK * Comets.BREAK
+    body, end = Comets.BODY
+    for index in sorted(set(kept) | set(heads)):
+        way = [(when - look[0] / Ways.RATE, look[1:]) for look in kept.get(index, ())]
+        way = [look for look in way if -1e-6 <= look[0] <= Ways.TAIL]  # not those it has kept to spare
+        if index in heads:
+            way.append((None, heads[index]))
+        if not way:
+            continue
+        first = len(way) - 1
+        while first > 0:
+            (x, y, z, _), (a, b, c, _) = way[first - 1][1], way[first][1]
+            if (x - a) * (x - a) + (y - b) * (y - b) + (z - c) * (z - c) > far:
+                break
+            first -= 1
+        chain = []
+        for age, (x, y, z, level) in way[first:]:
+            if age is None:
+                chain.append((x, y, z, Comets.HEAD, 1.0, level, True))
+            else:
+                part = min(1.0, max(0.0, age / Ways.TAIL))
+                chain.append((x, y, z, body + (end - body) * part, Comets.BRIGHT * (1.0 - part) ** Comets.FADE, level, False))
+        found.append(chain)
+    return found
 
 
 class Comets(_Picture):
@@ -703,9 +803,7 @@ class Comets(_Picture):
 
     def __init__(self, path, colours="green", room=None):
         self._room = room  # the sound is shown where the film has it: the comets are the objects themselves
-        with open(path, "rb") as file:  # the box of heat.Dots' pictures: Kodi stretches this one's over it
-            box = json.loads(file.readline())
-        left, top, wide, high = _where(box)
+        left, top, wide, high = where("dots", path)  # Kodi stretches the picture over it
         self._about = {"left": left, "top": top, "wide": math.ceil(wide / self.DOT), "high": math.ceil(high / self.DOT)}
         self._across, self._down = self._about["wide"] / wide, self._about["high"] / high  # in a panel pixel
         self._row, self._size = self._about["wide"] + 1, (self._about["wide"] + 1) * self._about["high"]
@@ -932,7 +1030,7 @@ def maker(look, media, colours, room):
     today's room (the setting heat_original). The tables are those of the room drawn (scene.use_room())."""
     import scene
 
-    layout = scene.Layout.read(*room).for_heat() if room else scene.Layout(scene.STANDARD)
+    layout = scene.Layout.read(*room).for_heat() if room else scene.Mix()
     room = layout if room else None
     table = lambda name: os.path.join(media, scene.room_file(media, name))  # noqa: E731
     if look == "fog":

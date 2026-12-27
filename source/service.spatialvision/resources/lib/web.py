@@ -29,10 +29,31 @@ The same for the rest of the add-on's settings a page may change (OPTIONS): the 
 view's window on the TV, the sound. Kodi tells the pages what they are now (options_told) and its words
 for them (options_fixed); a page sends one or several of them, checked one by one (options_wish), and
 Kodi writes those that differ (save_options).
+
+The page is one: it shows the 3D view, the picture's analysis, the playback info or any of their parts, as its views have them, and
+a play bar under all. /picture and /infos are the same page, opened there the first time, then as it was left. It only asks for
+what it shows.
+
+One's own views (views.py) are kept in Kodi, for all pages: a page that saves some sends them all, Kodi keeps them and tells every
+page ("views", with which small pictures of them there are: /views/<a view's id>.png).
+
+The 3D view is told to a page that asks for /events. One that shows nothing of the sound asks for /events?light: it is told the
+rest, the "play" event of the play bar (any video, whatever its sound), "shown" (what is over the video, and what may be), the
+settings, but none of the "moments", and nothing of the sound is worked out in Kodi for it alone.
+
+The picture's analysis (picture.py): the page asks again and again for the picture of the video, read here from the box as it comes
+(capture.py), and measures and draws it all itself (picture.js). Kodi tells what the video says of itself. Nothing is read while no
+page asks.
+
+« Infos de lecture »: infos.js lays out what infofacts.py has written, in that page's language, as the panel over the
+video has it, about once a second. Nothing of it is looked at while no page asks.
+
+/versions tells what is new in this version of the add-on and in those before (resources/versions.json).
 """
 
 import bisect
 import collections
+import contextlib
 import ipaddress
 import json
 import math
@@ -51,9 +72,15 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
+import atonce
+import ending
+import fastcores
+from clock import Display, FilmClock, Seen, Told
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.normpath(os.path.join(HERE, "..", "web"))
 MEDIA = os.path.normpath(os.path.join(HERE, "..", "media"))
+VERSIONS = os.path.normpath(os.path.join(HERE, "..", "versions.json"))
 
 STEP = 1 / 30.0  # seconds of film between two moments told to the pages: they draw what is in between
 AHEAD = 0.45  # seconds of film told ahead of it, at most
@@ -73,7 +100,7 @@ PIPE = 1 << 20  # bytes that may wait for it
 AGAIN = 5.0  # seconds until the process is started once more, should it have stopped
 TYPES = {
     ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-    ".css": "text/css; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json",
+    ".css": "text/css; charset=utf-8", ".glsl": "text/plain; charset=utf-8", ".mp4": "video/mp4", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json",
 }
 # Tailscale and some other VPNs give such addresses: through one, the home network is there from afar.
 SHARED = ipaddress.ip_network("100.64.0.0/10")
@@ -82,6 +109,24 @@ OBJECT_HEATS, FLAT_HEATS = ("fog", "dots"), ("sheet", "balls")
 LONGEST = 0.1  # fog.LONGEST: the fog is told in steps no longer than that
 ADDON_ID = "service.spatialvision"
 LOOK_AGAIN = 1.0  # seconds between two looks at the speakers' settings, while a page is open
+LOOKING = 3.0  # seconds without being asked for the picture after which no page looks at it any more
+PICTURE, SHARP = (960, 540), (1440, 810)  # what is read of it (capture.py): the larger one takes more of the box's work
+NEWS = 1.5  # seconds a page of the playback info waits for something new, at most
+SLOW = 0.03  # seconds between two pictures of a video, at least, for the larger one to be read
+# How a page is given it, by what it can have (Hub.look()): (how its points are told, how wide and high, how rough a JPEG
+# is, one picture in how many). From 25 million bits a second down to half of one.
+GIVEN = (("jpeg", SHARP, 2, 1), ("jpeg", PICTURE, 2, 1), ("jpeg", PICTURE, 3, 1), ("jpeg", (640, 360), 4, 1), ("jpeg", (480, 270), 5, 1),
+         ("jpeg", (480, 270), 5, 2), ("jpeg", (384, 216), 6, 4))
+HALF = PICTURE[0] // 2, PICTURE[1] // 2
+# And without JPEGs, which not every box makes, nor every browser takes apart on the side: from 300 million on.
+PLAIN = (("bgr", PICTURE, 0, 1), ("420", PICTURE, 0, 1), ("bgr", HALF, 0, 1), ("420", HALF, 0, 1), ("420", HALF, 0, 2), ("420", HALF, 0, 4), ("420", HALF, 0, 4))
+AT_ONCE, FASTER = 3.0, 4.0  # seconds of the film a page has at once, and how much faster than it is shown the next ones come
+UNREAD = 60.0  # seconds a page may leave the film unread, as while it is paused
+RESTING = 0.25  # seconds until a page that has the film itself (film.py) is told how it goes, at least as often
+SHOTS = 5  # pictures of the video kept for the pages: one held up for a moment still has them all
+SHOT = 0.25  # seconds a page that has them all waits for another
+GONE = 1.0  # seconds without being asked after which no more are read
+UNSEEN = 0.1  # seconds between two of them while the pages are but hidden, for their numbers alone
 CHOICE = ("floor", "behind", "subwoofers", "pairs", "style", "marks", "wave")  # what a page's speaker window saves
 
 
@@ -100,10 +145,23 @@ class Web:
         self._remember = None  # whether that is kept from one video to the next, as last told
         self.wishes = []  # what the pages asked for meanwhile: the room on the TV, or not
         self.remember_wish = None  # and the last they asked of the setting that keeps it, if any
-        self.player_wishes = []  # what their play bar asked meanwhile: {"pause": bool} or {"seek": seconds}
-        self._speakers,self._speakers_at = None, 0.0  # what the speaker windows were told last, and when
+        self.player_wishes = []  # what their play bar asked meanwhile: {"pause": bool}, {"seek": seconds} or {"step": pictures}
+        self.light = 0  # how many more are open that show nothing of the sound: not in `pages`
+        self.show_wishes = []  # which view they asked for over the video, None for none
+        self.views_wishes, self._views = [], None  # one's own views as they saved them, all of them each time; as they were told last
+        self._play = self._play_clock = self._shown = None  # what they were told last of what plays, its time (clock.Told), what is shown
+        self._speakers, self._speakers_at = None, 0.0  # what the speaker windows were told last, and when
         self._fixed = None  # what of that never changes while Kodi runs: the tables, Kodi's words
         self._options = None  # the settings a page may change (OPTIONS), as the pages were told last
+        self.picture_pages = 0  # whether a page shows the picture's analysis
+        self.picture_wishes = []  # what they asked for meanwhile: the analysis over the video, or not
+        self._picture = None  # what they were told last of the video
+        self.infos_pages = ()  # the languages of the pages that show the playback info
+        self.infos_wishes = []  # what they asked for meanwhile: the same over the video, or not
+        self._infos = None  # what they were told last
+        self.picture_light = False  # whether one wants what Dolby Vision's second layer adds (secondlayer.py)
+        self._film_path = self._film_clock = self._door = None  # and of its file, see film()
+        self._lights = 0  # the last of those that they were told
         self._left = b""
         env = {name: value for name, value in os.environ.items() if not name.startswith("PYTHON")}
         self._proc = subprocess.Popen(
@@ -143,10 +201,11 @@ class Web:
             # Nothing told for a while (Kodi held up by a screenshot, a busy moment, the room not ready): the
             # process may have let it all go (Hub.tick, QUIET). What is new alone would then be of no use.
             self._fresh = True
+        still = held and (now,)  # where it is held: told at once when that changes, one picture further
         news = {}
         if info != self._info or self._fresh:
             news["info"] = self._info = info
-        if not news and held == self._held and sent - self._sent < (STILL if held else EVERY):
+        if not news and still == self._held and sent - self._sent < (STILL if held else EVERY):
             return
         news.update(era=self._era, seen=now, at=at, held=held)
         if self._fresh:
@@ -154,7 +213,7 @@ class Web:
         elif self._events:
             news["events"] = self._events
         self._send(news)
-        self._fresh, self._events, self._held, self._sent, self._idle = False, [], held, sent, False
+        self._fresh, self._events, self._held, self._sent, self._idle = False, [], still, sent, False
 
     def tv(self, shown):
         """Whether the room is on the TV: told when it changes."""
@@ -167,6 +226,79 @@ class Web:
         if on != self._remember:
             self._remember = on
             self._send({"remember": on})
+
+    def picture(self, told):
+        """What the pages of the picture's analysis need to know of the video: told when it changes."""
+        if told != self._picture:
+            self._picture = told
+            self._send({"picture": told})
+
+    def infos(self, told):
+        """What the pages of the playback info show (infos.Infos.tick()): told when it changes."""
+        if told != self._infos:
+            self._infos = told
+            self._send({"infos": told})
+
+    def shown(self, told):
+        """Which view is over the video, and which there are to choose from: told when it changes."""
+        if told != self._shown:
+            self._shown = told
+            self._send({"shown": told})
+
+    def views(self, told):
+        """One's own views, {"views": as views.py has them, "pictures": {a view's id: its small picture's file}}: told when they
+        change."""
+        if told != self._views:
+            self._views = told
+            self._send({"views": told})
+
+    def play(self, facts, told=0.0, paused=False):
+        """What plays, whatever its sound, for the pages' play bar: `facts`, None if no video does, and Kodi's time `told`. Told
+        when one of them changes, and the time when it is not what they go by."""
+        if facts is None:
+            self._play_clock = None
+            if self._play != {"on": False}:
+                self._play = {"on": False}
+                self._send({"play": self._play})
+            return
+        at = time.monotonic()
+        if self._play_clock is None:
+            self._play_clock = Told(Seen(FilmClock(), Display()))
+        news = self._play_clock.news(told, at, paused)
+        if news or facts != self._play:
+            self._play = facts
+            film, since, held = self._play_clock.last
+            self._send({"play": dict(facts, on=True, held=bool(held), at=round(film, 4), when=round(since, 4))})
+
+    def film(self, path, told=0.0, paused=False, open_it=None, buffer=None, codec="", disc=None):
+        """What plays, for the pages of the picture's analysis that can have it whole (film.py): where it is, `path` or
+        None, and its time, told when it is not what they go by. `open_it`: how Kodi opens it; `buffer`(path): how many bytes
+        of it Kodi keeps in its memory if it is streamed, else 0; `codec`: as Kodi calls its video's, "" until it knows; `disc`:
+        the Blu-ray that is, if it is one (filmdisc.DiscFilm)."""
+        import film
+
+        kind = film.kind_of(codec) if path else None
+        what = path and (path, kind, disc and disc.playlist)
+        if what != self._film_path:
+            self._film_path, self._film_clock = what, Told(Seen(disc and disc.clock or FilmClock(), Display(), still=True))
+            if self._door:
+                self._door.close()
+                self._door = None
+            where, self._door = film.place_of(path, kind, open_it, buffer(path) if kind and buffer else 0, disc)
+            self._send({"film": where})
+            if path is None:
+                self._send({"film_clock": None})
+        if path is None:
+            return
+        news = self._film_clock.news(told, time.monotonic(), paused)
+        if news:
+            self._send({"film_clock": news})
+
+    def lights(self, number, scenes):
+        """What Dolby Vision's second layer adds, scene after scene (secondlayer.Lights), if there is something new of it."""
+        if number != self._lights:
+            self._lights = number
+            self._send({"lights": [number, scenes]})
 
     def idle(self):
         """Nothing is shown any more."""
@@ -208,6 +340,24 @@ class Web:
                     self.remember_wish = bool(told["remember"])
                 if "player" in told:
                     self.player_wishes.append(told["player"])  # checked again by Kodi's side (player_wish)
+                if "show" in told:
+                    self.show_wishes.append(told["show"])  # the same (show_wish)
+                if "views" in told:
+                    self.views_wishes.append(told["views"])  # the same (views.wish)
+                if "picture" in told:
+                    self.picture_wishes.append(bool(told["picture"]))
+                if "picture_pages" in told:
+                    if told["picture_pages"] and not self.picture_pages:
+                        self._speakers_at = 0.0
+                    self.picture_pages = told["picture_pages"]
+                if "infos" in told:
+                    self.infos_wishes.append(bool(told["infos"]))
+                if "infos_pages" in told:
+                    if not self.infos_pages:
+                        self._speakers_at = 0.0
+                    self.infos_pages, self._infos = tuple(told["infos_pages"]), None
+                if "picture_light" in told:
+                    self.picture_light = bool(told["picture_light"])
                 if "layout" in told:
                     self._save_layout(told["layout"])
                 if "options" in told:
@@ -217,13 +367,19 @@ class Web:
                         self._fresh = True
                         self._speakers_at = 0.0  # what the settings are now, at once
                     self.pages = told["pages"]
+                if "light" in told:
+                    if told["light"] and not self.light:
+                        self._speakers_at = 0.0
+                    self.light = told["light"]
+                if told.get("first"):  # nobody was told meanwhile what plays, nor what is shown
+                    self._play = self._shown = None
         self._look_at_speakers()
 
     def _look_at_speakers(self):
         """While a page is open, now and then: the speakers' settings, told to the pages when they changed
         (Kodi's own window may have changed them too)."""
         at = time.monotonic()
-        if self.gone or not self.pages or at - self._speakers_at < LOOK_AGAIN:
+        if self.gone or not (self.pages or self.light or self.picture_pages or self.infos_pages) or at - self._speakers_at < LOOK_AGAIN:
             return
         self._speakers_at = at
         try:
@@ -271,15 +427,13 @@ class Web:
         self._speakers_at = 0.0  # told to all pages at once
 
     def close(self):
+        if self._door:
+            self._door.close()
         try:
             self._proc.stdin.close()  # its sign to leave
         except OSError:
             pass
-        try:
-            self._proc.wait(1)
-        except subprocess.TimeoutExpired:
-            self._proc.kill()
-            self._proc.wait()
+        ending.dismiss(self._proc)
         self._proc.stdout.close()
 
 
@@ -288,8 +442,12 @@ class Hub:
 
     def __init__(self, say, version=""):
         self._say, self.version = say, version
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.pages = []  # a queue for each, of what is to be sent to it
+        self.slight = []  # the same for those that show nothing of the sound
+        self.playing = self.shown = None  # what plays and which view is over the video, as Kodi last told
+        self.views, self.view_files = None, {}  # one's own views, as the pages are told; {a view's id: its small picture's file}
+        self._silent = False  # whether Kodi's log has been told that there is no history of the versions to read
         self.scene = None
         self.era = None
         self.clock = None  # (film time, this computer's monotonic time then, whether held)
@@ -312,12 +470,41 @@ class Hub:
         self._ways = {}  # and the comets' ways (heat.Ways), by the same
         self.heat_room = None  # the listener's room as the heat maps know it, as the pages are told (heat_room_told)
         self._heat_at = None  # the film time of the last moment told for the heat maps
+        self.picture = {"state": "wait"}  # what Kodi last told of the video, for the picture's analysis
+        self._asked = None  # when a page last asked for the picture, None while none does
+        self.infos, self._infos = {"state": "wait"}, 1  # what Kodi last told of the playback, and how many times it did
+        self._readers = {}  # when a page of that last asked, by language
+        self.lights, self._lit = None, None  # what Dolby Vision's second layer adds, [a number, scenes]; when a page last asked for it
+        self._looked = 0.0  # and for one that the box has to read
+        self._film, self._film_clock = None, None  # where the file of what plays is (film.open_told), and its time as `clock`
+        self._films, self._filmed = 0, None  # how many it was told of: a Blu-ray has many under one name; and the last one
+        self._streamed, self._streams = None, threading.Lock()  # what follows it if it is streamed (tapfilm.Streamed)
+        self._shots, self._shot = collections.deque(maxlen=SHOTS), 0  # the last pictures read, (number, it, when, every, step)
+        self._news, self._reading, self._why = threading.Condition(), False, ""  # another came; one reads them; why there is none
+        self._lessers, self._lessening = {}, threading.Lock()  # what makes them smaller (filters.Lesser), None where there is none
+        self._lookers = {}  # by page that looks at them: (when it last asked, for how much less, whether it reads JPEGs, whether it is hidden)
+        self._long = None  # the video of which they take longer to read than the others do: one of half pictures, 50 a second
+        self._fine = True  # whether this box makes JPEGs of the video's own numbers (capture.Camera)
+        self.device = self.beat = None  # a file of pictures in place of the box's, and its count of them, for the tests
 
     # ---- from Kodi
     def hear(self, news):
         if "tv" in news:  # not news of the film
             self.tv = news["tv"]
             self.send("tv", {"on": self.tv})
+            return
+        if "play" in news:  # that is for the play bar alone
+            self.playing = news["play"]
+            self.send("play", self.playing)
+            return
+        if "shown" in news:
+            self.shown = news["shown"]
+            self.send("shown", self.shown)
+            return
+        if "views" in news:
+            self.view_files = news["views"]["pictures"]  # under another name each time one changes: the pages need no more to know it
+            self.views = {"views": news["views"]["views"], "pictures": {one: os.path.basename(path)[:-4] for one, path in self.view_files.items()}}
+            self.send("views", self.views)
             return
         if "remember" in news:  # nor this
             self.remember = news["remember"]
@@ -326,6 +513,31 @@ class Hub:
         if "speakers" in news:  # nor the speakers' settings
             self.speakers = news["speakers"]
             self.send("speakers", self.speakers)
+            return
+        if "picture" in news:  # nor what the picture's analysis needs
+            if news["picture"].get("film") != self.picture.get("film"):
+                with self._news:
+                    self._shots.clear()
+            self.picture = news["picture"]
+            return
+        if "infos" in news:
+            self.infos, self._infos = news["infos"], self._infos + 1
+            return
+        if "film" in news:  # the file itself, for the same pages
+            with self._streams:
+                if self._streamed and news["film"] != self._film:
+                    self._streamed.close()
+                    self._streamed = None
+                self._film = news["film"]
+                if self._film and self._film != self._filmed:  # not for a page that was away for a while
+                    self._filmed = self._film
+                    self._films += 1
+            return
+        if "lights" in news:
+            self.lights = news["lights"]
+            return
+        if "film_clock" in news:
+            self._film_clock = news["film_clock"]
             return
         if "options" in news:  # nor the other settings
             self.options = news["options"]
@@ -343,13 +555,22 @@ class Hub:
             if news["info"].get("title") != self.info.get("title"):
                 self.objects = False  # another film
             self.info = news["info"]
+            room = self.info.get("room")
+            if room:  # where the balls are depends on it (scene.Layout.drawn()); this process draws none itself
+                import scene as s
+                s.use_room(room["name"], room["frame"], room["tall"])
             self.send("info", self.info)
+        if self.scene is not None:  # « Placement »: the balls where the film has them, or where the speakers are
+            # The binaural view shows them where the film has them, and the fixed channels of an Atmos film as objects too
+            self.scene.whole = bool(self.info.get("binaural"))
+            self.scene.mixed = self.scene.whole or bool(self.info.get("mixed"))
         fresh = news["era"] != self.era or self.idle
         if fresh:
-            self.era, self.idle = news["era"], False
-            self.moments.clear()
-            self._next = self._held = self._heat_at = None
-            self.send("era", {"era": self.era})
+            with self.lock:  # a page may be coming in
+                self.era, self.idle = news["era"], False
+                self.moments.clear()
+                self._next = self._held = self._heat_at = None
+                self.send("era", {"era": self.era})
         told, at, held = news["seen"], news["at"], news["held"]
         seen = told
         if self.clock and not fresh and not held and not self.clock[2] and at >= self.clock[1]:
@@ -375,6 +596,17 @@ class Hub:
     # ---- to the pages
     def tick(self):
         """Tell the pages what comes next."""
+        if self._asked is not None and time.monotonic() - self._asked > LOOKING:
+            with self.lock:
+                self._asked = None
+                self._say(picture_pages=0)
+        if self._readers and time.monotonic() - min(self._readers.values()) > LOOKING:
+            with self.lock:
+                self._readers = {language: at for language, at in self._readers.items() if time.monotonic() - at <= LOOKING}
+                self._say(infos_pages=sorted(self._readers))
+        if self._lit is not None and time.monotonic() - self._lit > LOOKING:
+            self._lit = None
+            self._say(picture_light=0)
         if self.idle:
             return
         if time.monotonic() - self.news_at > QUIET:
@@ -408,12 +640,13 @@ class Hub:
         told = self._moments(scene, times)
         self.objects = self.objects or scene.has_objects()  # after a seek they come back one by one
         self._heat(scene, told)
-        while self.moments and self.moments[0][0] < now - KEPT:
-            self.moments.popleft()
-        if held:
-            self.moments.clear()
-        self.moments.extend((moment["t"], moment) for moment in told)
-        self.send("moments", {"era": self.era, "clock": self._clock(), "m": told, "objects": self.objects})
+        with self.lock:
+            while self.moments and self.moments[0][0] < now - KEPT:
+                self.moments.popleft()
+            if held:
+                self.moments.clear()
+            self.moments.extend((moment["t"], moment) for moment in told)
+            self.send("moments", {"era": self.era, "clock": self._clock(), "m": told, "objects": self.objects})
 
     def _clock(self):
         seen, at, held = self.clock
@@ -425,10 +658,15 @@ class Hub:
 
         first, count = times[0], len(times)
         scene.advance(first)
-        if scene.weighed < times[-1]:
-            scene.weigh(times[-1])
+        weighed = self.heat_scene(scene) if self.info.get("binaural") else scene  # there are no speakers: the film's own channels
+        if weighed.weighed < times[-1]:
+            weighed.weigh(times[-1])
         moving = self.info.get("marks") == "moving"
         ways = {}
+        ears = [None] * count
+        if self.info.get("binaural"):
+            import dome
+            ears = dome.told(scene, times)
         for index in scene.visible(first):
             if index < s.MAX_OBJECTS:
                 ways[index] = (
@@ -444,7 +682,7 @@ class Hub:
                 place, light = places[k], lights[k][0]
                 if place is None or light <= 0.0:
                     continue
-                one = [index, round(place[0], 3), round(place[1], 3), round(place[2], 3), round(light, 3)]
+                one = [index, round(place[0], 4), round(place[1], 4), round(place[2], 4), round(light, 3)]
                 if stirs:
                     one.append(round(stirs[k], 2))
                 seen.append(one)
@@ -453,12 +691,35 @@ class Hub:
                 jump = next((at for at in put if when < at <= when + STEP + 1e-6), None)
                 if jump is not None:
                     jumps.append([index, round(jump, 4)])
-            levels = scene.looks(when, 1)
+            large = scene.large(when) if self.info.get("sizes") else None
+            levels = weighed.looks(when, 1)
             moment = {"t": round(when, 4), "o": seen, "s": [round(v, 1) for v in levels[0]] if levels else None}
             if jumps:
                 moment["j"] = jumps
+            if ears[k]:
+                moment["h"] = ears[k]
+            if large:
+                moment["g"] = self._large(scene, large, when, {index: (lights[k][0], stirs[k] if stirs else 1.0) for index, (_, lights, stirs, _) in ways.items()})
             told.append(moment)
         return told
+
+    def _large(self, scene, large, when, lights):
+        """The sound that grows (swell.Large), as the TV draws it: whether around the head, its ball's place, tone, light and how much
+        it is on its way, its globe's middle, reach and strength; and how much of each object is in it."""
+        import scene as s
+        import swell
+
+        around = bool(self.info.get("binaural"))
+        if around:
+            middle, high, *globe = swell.on_dome(scene, large, when)
+            tone = swell.tone(high)
+        else:
+            cube, ball, _ = s.CUBES.get(self.info.get("cubes"), s.CUBES["glass"])
+            middle, *globe = swell.in_room(scene, large, when, cube, ball)
+            tone = swell.tone(middle[2] / scene.peak)
+        mine = [(light * (1.0 - (1.0 - large.parts[index]) ** 2), stir) for index, (light, stir) in lights.items() if index in large.parts]
+        numbers = (*middle, tone, max((light for light, _ in mine), default=0.0), max((stir for _, stir in mine), default=0.0), *globe[0], *globe[1:])
+        return [int(around), [round(number, 4) for number in numbers], [[index, round(part, 3)] for index, part in sorted(large.parts.items())]]
 
     # ---- for the pages that show a heat map
     def _heat(self, scene, told):
@@ -476,15 +737,15 @@ class Hub:
 
     def heat_scene(self, scene, room=False):
         """The scene as the heat maps know it: the same sounds, volumes of its own. In the listener's room
-        as the TV's heat maps have it (scene.Layout.for_heat()), or today's 7.1.4 for the original mix."""
+        as the TV's heat maps have it (scene.Layout.for_heat()), or that of the original mix (scene.Mix)."""
         import scene as s
 
         made = self._copies.get(room)
-        if made is None or made[1] is not scene:
+        if made is None or made[1] is not scene or made[2] != s._TOP:  # that: another room drawn
             copy = s.Scene.__new__(s.Scene)
-            copy.layout = scene.layout.for_heat() if room else s.Layout(s.STANDARD)
+            copy.layout, copy.mixed = scene.layout.for_heat() if room else s.Mix(), False
             copy._times, copy._volumes = [], []
-            made = self._copies[room] = (copy, scene)
+            made = self._copies[room] = (copy, scene, s._TOP)
             self._grids[room] = None
             if room:
                 told = heat_room_told(copy.layout)
@@ -493,7 +754,7 @@ class Hub:
                     self.send("heatroom", told)
         copy = made[0]
         copy.__dict__.update((name, value) for name, value in scene.__dict__.items()
-                             if name not in ("layout", "_times", "_volumes"))
+                             if name not in ("layout", "mixed", "_times", "_volumes"))
         return copy
 
     def heat_moment(self, scene, moment, looks, room=False):
@@ -526,7 +787,7 @@ class Hub:
                     continue
                 who = -1 if place is s.SUBWOOFER else fog.one_speaker(layout, aims, place)
                 if who is None:
-                    heard_from = layout.heard_from(*place) if room else [(s.in_studio(*place), 1.0)]
+                    heard_from = layout.heard_from(*place) if room else [(layout.drawn(*place), 1.0)]
                     who = [[*spot, part] for spot, part in heard_from]
                 heard.append([level, who])
             moment[name("f")] = heard
@@ -554,41 +815,56 @@ class Hub:
                 moment[name("nw")] = 1
 
     def send(self, kind, what):
-        """To all pages."""
+        """To all pages: the moments only to those that show them."""
         data = ("event: %s\ndata: %s\n\n" % (kind, json.dumps(what, separators=(",", ":")))).encode()
         with self.lock:
-            for page in list(self.pages):
+            for page in self.pages + (self.slight if kind != "moments" else []):
                 try:
                     page.put_nowait(data)
                 except queue.Full:
-                    self._leave(page)  # far behind: it will come in again
+                    self._leave(page)  # far behind: its connection ends (_events), and it comes in again
 
-    def welcome(self, want=None):
+    def welcome(self, want=None, light=False):
         """A page comes in: what it needs to start with. `want`: the heat maps it shows, for a film with
         objects and for one without, and whether in the listener's room (else the original mix); None for
-        the classic view."""
+        the classic view. `light`: it shows nothing of the sound."""
         page = queue.Queue(WAITING)
         if want is not None and len(want) == 2:
             want = (*want, False)
+        with self.lock:  # all of it: what is told meanwhile would be missed
+            return self._welcome(page, want, light)
+
+    def _welcome(self, page, want, light):
+        first = not self.pages and not self.slight
+        if first:
+            self.playing = self.shown = None  # nobody was told meanwhile: Kodi tells it now
         # A page made by another version of the add-on loads the new one.
         hello = {"version": self.version, "era": self.era, "idle": self.idle, "info": self.info, "tv": self.tv,
                  "remember": self.remember, "clock": None, "m": [], "objects": self.objects,
-                 "speakers": self.speakers, "options": self.options, "heatroom": self.heat_room}
-        if not self.idle and self.clock:
+                 "speakers": self.speakers, "options": self.options, "heatroom": self.heat_room,
+                 "play": self.playing, "shown": self.shown, "views": self.views}
+        if not self.idle and self.clock and not light:
             hello["clock"] = self._clock()
             hello["m"] = [moment for _, moment in self.moments]
         page.put_nowait(("event: hello\ndata: %s\n\n" % json.dumps(hello, separators=(",", ":"))).encode())
-        with self.lock:
-            self.pages.append(page)
+        (self.slight if light else self.pages).append(page)
+        if not light:
             self.wants[page] = want
-            self._say(pages=len(self.pages))
+        if want and not light and not self.idle and self.clock and self.clock[2]:  # held: that moment is told again, with all its heat map needs
+            self._held = self._heat_at = None
+            self._grids.clear()
+        self._count(first)
         return page
 
+    def _count(self, first=False):
+        self._say(pages=len(self.pages), light=len(self.slight), **({"first": True} if first else {}))
+
     def _leave(self, page):
-        if page in self.pages:
-            self.pages.remove(page)
-            self.wants.pop(page, None)
-            self._say(pages=len(self.pages))
+        for pages in (self.pages, self.slight):
+            if page in pages:
+                pages.remove(page)
+                self.wants.pop(page, None)
+                self._count()
 
     def leave(self, page):
         with self.lock:
@@ -617,10 +893,330 @@ class Hub:
             self._say(options=wish)
 
     def play(self, wish):
-        """A page's play bar pauses the video, plays it on or seeks it (checked by player_wish): Kodi does
-        it, and the pages see it in the film's time, as with the remote."""
+        """A page's play bar pauses the video, plays it on, seeks it or has it go on by so many pictures, or back (checked by
+        player_wish): Kodi does it, and the pages see it in the film's time, as with the remote."""
         with self.lock:
             self._say(player=wish)
+
+    def show(self, view):
+        """A page asks for that view over the video, or for none (checked by show_wish): Kodi decides, and tells all pages."""
+        with self.lock:
+            self._say(show=view)
+
+    def keep_views(self, found):
+        """A page saves one's own views, all there are (checked by views.wish): Kodi keeps them, and tells all pages."""
+        with self.lock:
+            self._say(views=found)
+
+    def versions(self):
+        """The add-on's version, and what is new in it and in those before, the last one first, as the add-on's own file has it."""
+        try:
+            with open(VERSIONS, encoding="utf-8") as file:
+                found = json.load(file)["versions"]
+            if type(found) is not list or not all(type(each) is dict and type(each.get("version")) is str for each in found):
+                raise ValueError("not a list of versions")
+        except (OSError, ValueError, KeyError, TypeError) as err:
+            found = []
+            with self.lock:
+                if not self._silent:  # said once
+                    self._silent = True
+                    self._say(log="web page: the versions' history cannot be read: %s" % type(err).__name__)
+        return {"now": self.version, "versions": found}
+
+    # ---- the playback info
+    def inform(self, on):
+        """A page asks for it over the video, or not: Kodi decides."""
+        with self.lock:
+            self._say(infos=bool(on))
+
+    def inform_page(self, after, language):
+        """What such a page shows, in its language, once it is not what it has (`after`, its number)."""
+        with self.lock:
+            new = language not in self._readers
+            if not self._readers:
+                self.infos, self._infos = {"state": "wait"}, self._infos + 1  # what is known is old
+            self._readers[language] = time.monotonic()
+            if new:
+                self._say(infos_pages=sorted(self._readers))
+        end = time.monotonic() + NEWS
+        while self._infos == after and time.monotonic() < end:
+            time.sleep(0.03)
+        number, told = self._infos, dict(self.infos)
+        page = (told.pop("told", None) or {}).get(language)
+        if told["state"] == "ready":
+            told.update({"page": page} if page else {"state": "wait"})  # it has just come: Kodi writes it in its language
+        options = self.options or {}
+        told.update(number=number, version=self.version, accent=options.get("accent", 0))
+        return told
+
+    # ---- the picture's analysis
+    def analyse(self, on):
+        """A page asks for the analysis over the video, or not: Kodi decides."""
+        with self.lock:
+            self._say(picture=bool(on))
+
+    def look(self, after, less=0, who="", jpeg=False, film=False, light=None, unseen=False):
+        """What a page of the picture's analysis is told, two parts of bytes: how long the first is, as JSON, then the
+        next picture after the one it has (`after`, its number), once there is one. `less`: a page that cannot have as
+        many asks for less, see GIVEN; `jpeg`: it can read those. Several pages (`who` asks) are given less too:
+        the box could not send them all of it and read each picture in time. `film`: it has the film itself, and is only
+        told how it goes. `light`: it has only the first layer of a film in Dolby Vision that has two, and wants what the second
+        adds: the number of what it was told of that last. `unseen`: the page is hidden, and wants some for its numbers."""
+        with self.lock:
+            if self._asked is None:
+                self.picture = dict(self.picture, state="wait") if self.picture.get("state") == "none" else self.picture
+                self._say(picture_pages=1)
+            self._asked = time.monotonic()
+            if light is not None:
+                if self._lit is None:
+                    self._say(picture_light=1)
+                self._lit = self._asked
+            if film:
+                self._lookers.pop(who, None)
+            else:
+                self._looked = self._asked
+                self._lookers[who] = self._asked, less, jpeg, unseen
+            self._lookers = {one: told for one, told in self._lookers.items() if told[0] > self._asked - 2}
+            less = max(less, (0, 0, 1, 2)[min(3, sum(not told[3] for told in self._lookers.values()))])
+        began = time.monotonic()
+        if film:
+            before, end = (self.picture, self._film_clock), began + RESTING
+            while before[0] is self.picture and before[1] is self._film_clock and time.monotonic() < end:
+                time.sleep(0.02)
+        told, data, apart = dict(self.picture), b"", (GIVEN if jpeg else PLAIN)[less][3]
+        facts = told.get("facts")
+        if told["state"] == "ready" and not film:
+            shot, why = self._next_shot(after, apart)
+            if shot:
+                number, data, at, every, step, size, own, made = shot
+                told.update(number=number, less=less)
+                if at and self._film_clock:  # the film's time then
+                    seen, since, held = self._film_clock
+                    told["seen"] = round(seen if held else seen + at - since, 4)
+                if at and every:  # in milliseconds: when it was shown, how far apart those of the video are, one in how many is read
+                    told.update(at=round(at * 1000, 2), every=round(every * 1000, 4), step=step * apart)
+                data, told["size"], told["form"] = self._own(data, size, less, made, jpeg) if own else self._lesser(data, less, made, jpeg)
+            else:
+                told.update(number=after)
+                if why:
+                    told["none"] = why
+        told["wait"] = round((time.monotonic() - began) * 1000, 1)  # not the network's doing
+        if self._film and told["state"] == "ready":
+            told["whole"], told["which"] = self._film.get("kind", "hevc"), self._films  # the page may have the film itself
+        if self._film_clock:
+            seen, at, held = self._film_clock
+            told["clock"], told["still"] = round(seen if held else seen + time.monotonic() - at, 4), bool(held)
+        if light is not None and self.lights and self.lights[0] != light:
+            told["lights"] = self.lights
+        if facts:
+            told["fix"] = self._fix(facts["curve"], bool(data) and own)
+        options = self.options or {}
+        told["options"] = {name: value for name, value in options.items() if name.startswith("picture") or name == "accent"}
+        told["version"] = self.version
+        head = json.dumps(told, separators=(",", ":")).encode()
+        return struct.pack("<I", len(head)) + head, data
+
+    def _next_shot(self, after, apart):
+        """(the picture `apart` after that one, or the last if it is too old, None if there is none for a while; why). A page
+        may ask for the next but one before it has the next."""
+        end = time.monotonic() + SHOT
+        with self._news:
+            if not self._reading:
+                self._reading = True
+                threading.Thread(target=self._read_on, name="spatialvision-shots", daemon=True).start()
+            while True:
+                shots = self._shots
+                if shots and not shots[0][0] - apart <= after <= shots[-1][0] + 2 * apart:
+                    return shots[-1], ""
+                for shot in shots:
+                    if shot[0] >= after + apart:
+                        return shot, ""
+                if self._why or not self._news.wait(end - time.monotonic()) and time.monotonic() >= end:
+                    return None, self._why
+
+    def _read_on(self):
+        """The video's pictures, each as it is shown, as long as a page asks for them."""
+        import capture
+
+        fastcores.keep_to()
+        size, own, there, missed, since, many = PICTURE, False, None, 0, None, 0  # the last two: how long some of them took to come
+        camera = capture.Camera(*PICTURE, self.device)
+        beat = self.beat or capture.Beat(capture.COUNT if camera.real else "")
+        follow = capture.Follow(camera, beat)
+        while True:
+            with self._news:
+                if time.monotonic() - self._looked > GONE or self.picture["state"] != "ready":
+                    self._reading, self._why = False, ""
+                    self._shots.clear()
+                    break
+            film = self.picture.get("film")
+            wanted = *self._wanted(follow.every), self.picture.get("kept")
+            if wanted != (size, own, there):
+                size, own, there = wanted
+                camera = capture.Camera(*size, self.device, own, there=there)
+                camera.asked = atonce.last
+                follow.through(camera)
+            if own:  # as picturepainter.Reader: until the last copy of a picture is asked for
+                atonce.first()
+            got = follow.next((self.picture.get("facts") or {}).get("curve"), SHOT)
+            with self._news:
+                self._why = camera.error
+                if got and film == self.picture.get("film"):
+                    self._shot += 1
+                    self._shots.append((self._shot, *got, follow.every, follow.step, size, own, {}))
+                self._news.notify_all()
+            if not got or not own or not follow.every or follow.step == 1:
+                since, many = None, 0
+            elif since is None:
+                since = got[1]
+            else:
+                many += 1
+                if many == 24:
+                    if got[1] - since > 1.2 * many * follow.step * follow.every:
+                        self._long = film
+                    since, many = got[1], 0
+            missed = 0 if got or camera.error or not own else missed + 1
+            if own and (not camera.able or missed > 8):
+                self._fine = False
+            if camera.error:
+                time.sleep(SHOT)
+            elif all(told[3] for told in list(self._lookers.values())):
+                since, many = None, 0
+                camera.leave()
+                time.sleep(UNSEEN)
+        camera.leave()
+        if beat is not self.beat:
+            beat.close()
+
+    def _wanted(self, every):
+        """How wide and high the pictures are to be read, and whether in the video's own numbers. So they are, and as large as
+        GIVEN has them, as long as a single page asks, and what is over the video does not read them too: less work for the
+        box. Else all have the same to make theirs of. `every`: seconds between two of the video's."""
+        asking = [told for told in self._lookers.values() if not told[3]] or list(self._lookers.values())
+        if not self._fine or self._long == self.picture.get("film", 0) or self.picture.get("shown") or len(asking) != 1 or not asking[0][2]:
+            return PICTURE, False
+        size = GIVEN[asking[0][1]][1]
+        return (size if self.picture.get("fine") and not (every and every < SLOW) else min(size, PICTURE)), True
+
+    def _own(self, data, size, less, made, jpeg):
+        """As _lesser(), of one in the video's own numbers, `size` wide and high."""
+        import filters
+
+        one = size, GIVEN[less][2]
+        with self._lessening:
+            if one not in made and jpeg:
+                try:
+                    self._lessers[one] = self._lessers.get(one) or filters.Own(*size, one[1])
+                    made[one] = self._lessers[one](data)
+                except filters.Missing:
+                    self._fine = False  # the next ones are read otherwise
+        return made.get(one, b""), size, "jpeg"
+
+    def _lesser(self, data, less, made, jpeg):
+        """(it as GIVEN has `less`, how wide and high, how its points are told). `made`: those there are already of this
+        picture, for the next page that asks. The library works beside the reading, Python would hold it up."""
+        with self._lessening:
+            for table in (GIVEN, PLAIN) if jpeg else (PLAIN,):
+                form, size, rough = table[less][:3]
+                one = form, min(size, PICTURE), rough
+                if one not in made:
+                    made[one] = self._as(one, data, made)
+                if made[one]:
+                    return made[one], one[1], form
+        return made[self._half(data, made)], HALF, "bgr"  # then half as wide and high, by Python
+
+    def _as(self, one, data, made):
+        """The picture made so, None where that cannot be done."""
+        import filters
+
+        form, size, rough = one
+        if form == "bgr":
+            return data if size == PICTURE else made[self._half(data, made)]
+        if one not in self._lessers:
+            try:
+                self._lessers[one] = filters.Jpeg(*PICTURE, size, rough) if form == "jpeg" else filters.Lesser(*size)
+            except filters.Missing:
+                self._lessers[one] = None
+        lesser = self._lessers[one]
+        return lesser and lesser(data if form == "jpeg" or size == PICTURE else made[self._half(data, made)])
+
+    @staticmethod
+    def _half(data, made):
+        """The name in `made` of every other point of every other line, put there."""
+        import filters
+
+        half = "bgr", HALF, 0
+        if not made.get(half):
+            made[half] = filters.halved(data, *PICTURE)
+        return half
+
+    def film(self, start, both=False):
+        """The film itself from about there on, for a page whose browser plays it: bytes, a few at a time. How long the
+        first of them is, what the page has to know of it, as JSON (all of it if it cannot be given), then an MP4. `both`: with
+        Dolby Vision's second layer: then come parts, what each is and how long it is before it (film.Given.parts())."""
+        import film
+
+        where, number = self._film, self.picture.get("film")
+        if not where:
+            told = {"none": "not here", "again": True}  # it may be told a moment later, to a page just come back
+        else:
+            try:
+                source = contextlib.nullcontext() if "pid" in where else film.open_told(where)
+            except OSError as err:
+                source, told = None, {"none": type(err).__name__}
+            if source:
+                with source:
+                    begun = False
+                    try:
+                        video = self._stream_of(where).at(start) if "pid" in where else film.Film(source)
+                        both = both and video.stream.KIND == "hevc"
+                        told, pieces = video.told(), video.parts(start) if both else video.pieces(start)
+                        if both:
+                            told["parts"] = True
+                        told = json.dumps(told, separators=(",", ":")).encode()
+                        beginning = video.beginning()
+                        told = struct.pack("<I", len(told)) + told + (struct.pack("<BI", film.MAIN, len(beginning)) if both else b"") + beginning
+                        begun = True
+                        yield told
+                        began = time.monotonic()
+                        for piece in pieces:
+                            if where is not self._film and where != self._film or number != self.picture.get("film"):
+                                return
+                            yield struct.pack("<BI", piece[0], len(piece[1])) + piece[1] if both else piece
+                            # Its first seconds as fast as can be, then some times faster than it is shown: the disk is Kodi's.
+                            # What is streamed comes from the memory: the sooner a page has it, the less is kept there for it.
+                            if video.paced:
+                                time.sleep(min(1.0, max(0.0, (video.until - start - AT_ONCE) / FASTER - time.monotonic() + began)))
+                        return
+                    except Exception as err:  # noqa: BLE001 - an odd file: the page goes on without
+                        if begun:  # it asks again from there on, and is told then
+                            return
+                        told = {"none": "%s: %s" % (type(err).__name__, err), "again": getattr(err, "again", False)}
+        told = json.dumps(told).encode()
+        yield struct.pack("<I", len(told)) + told
+
+    def _stream_of(self, where):
+        """What follows a film that Kodi streams, the same for all pages."""
+        import tapfilm
+
+        def clock():
+            told = self._film_clock
+            return told and (told[0] if told[2] else told[0] + time.monotonic() - told[1])
+
+        with self._streams:
+            if not self._streamed and where == self._film:
+                self._streamed = tapfilm.Streamed(where, clock, lambda text: self._say(log=text))
+            if not self._streamed:
+                raise tapfilm.Later("another film")
+            return self._streamed
+
+    @staticmethod
+    def _fix(curve, own=False):
+        """What sets right the colours of what the box gives (analysis.fix), 9 numbers or None; 10 for the video's `own`."""
+        import analysis
+        import capture
+
+        return analysis.fix("601" if own else capture.MATRIX, curve, own)
 
 
 # ---- The speaker layout window of the pages (layoutwindow.py's, in the page) ----------------------------
@@ -734,11 +1330,12 @@ def _on(asked):
 
 
 LONGEST = 100 * 3600.0  # seconds: no video is longer
+FURTHEST = 240  # pictures at once, further or back
 
 
 def player_wish(asked):
-    """What a page's play bar asks: {"pause": true or false}, or {"seek": the film time to go to, in
-    seconds}; ValueError for anything else."""
+    """What a page's play bar asks: {"pause": true or false}, {"seek": the film time to go to, in
+    seconds}, or {"step": how many pictures further, or back if less than 0}; ValueError for anything else."""
     if type(asked) is not dict or len(asked) != 1:
         raise ValueError("not a play bar's")
     if type(asked.get("pause")) is bool:
@@ -746,7 +1343,30 @@ def player_wish(asked):
     seek = asked.get("seek")
     if type(seek) in (int, float) and 0 <= seek <= LONGEST:  # not a bool, nor NaN
         return {"seek": float(seek)}
+    step = asked.get("step")
+    if type(step) is int and step and abs(step) <= FURTHEST:
+        return {"step": step}
     raise ValueError("not a play bar's")
+
+
+def show_wish(asked):
+    """{"view": which one is to be over the video, null for none}, that alone: one of modules.MODULES, "heat-fog" for one of its
+    kinds, "own-" and its id for one's own; ValueError otherwise."""
+    import modules
+    import views
+
+    if type(asked) is not dict or set(asked) != {"view"}:
+        raise ValueError("not a view")
+    view = asked["view"]
+    if view is None:
+        return None
+    if type(view) is str:
+        name, apart, kind = view.partition("-")
+        if name in modules.MODULES and (modules.beside(name, kind) if apart else True):
+            return view
+        if name == modules.OWN and views.ID.fullmatch(kind):  # Kodi knows whether there is such a one
+            return view
+    raise ValueError("no such view")
 
 
 def layout_wish(wish):
@@ -815,6 +1435,28 @@ def _colours(again):
     return check
 
 
+def _tools(value):
+    """Those of the picture's analysis over the video, as its settings keep them."""
+    from scopes import kept, places_of, tools_of
+
+    if type(value) is not str or len(value) > 90:
+        raise ValueError("no such tools")
+    given = {each.partition(":")[0] for each in value.split() if ":" in each}
+    places = {name: at for name, at in places_of(value, "window" in given).items() if name in given}
+    if kept(tools_of(value), places) != value:
+        raise ValueError("no such tools")
+    return value
+
+
+def _menu(value):
+    """The views the remote's shortcut offers, as its window writes them: one at least."""
+    import modules
+
+    if type(value) is not str or len(value) > 90 or " ".join(modules.of(value)) != value:
+        raise ValueError("no such views")
+    return value
+
+
 def _whole_colours():
     """{setting of colours: what reads it and writes it out again, whole even when empty or not some}."""
     import colours as c
@@ -823,6 +1465,7 @@ def _whole_colours():
         "ball_colours": lambda text: c.ball_written(*c.ball_setting(text)),
         "speaker_colours": lambda text: c.speaker_written(*c.speaker_setting(text)),
         "heat_custom": lambda text: c.written(c.numbers(text, 2, 4, c.HEAT_FIRST)),
+        **{key: lambda text, first=first, least=least: c.speaker_written(*c.speaker_setting(text, first, least)) for key, first, least in c.LAYERS.values()},
     }
 
 
@@ -831,31 +1474,50 @@ def _options():
     what its setting allows. Not the remote's key, nor what starts this page and where."""
     whole = _whole_colours()
     return {
+        "objects_original": ("Bool", _switch),  # « Mixage d'origine » of the objects
         # « Apparence de la scène »
-        "room": ("Int", _whole(0, 2)), "room_frame": ("Int", _whole(0, 2)), "speaker_stands": ("Int", _whole(0, 2)),
+        "room": ("Int", _whole(0, 2)), "room_view": ("Int", _whole(0, 3)), "room_frame": ("Int", _whole(0, 2)), "speaker_stands": ("Int", _whole(0, 2)),
         "seat": ("Int", _whole(0, 3)), "seat_opacity": ("Int", _whole(1, 100)),
         "screen": ("Bool", _switch), "screen_opacity": ("Int", _whole(1, 100)),
-        "object_marks": ("Int", _whole(0, 2)), "only_objects": ("Bool", _switch),
+        "object_marks": ("Int", _whole(0, 2)), "only_objects": ("Bool", _switch), "speakers_always": ("Bool", _switch), "object_sizes": ("Bool", _switch),
         "ball_colours": ("String", _colours(whole["ball_colours"])),
         "speaker_colours": ("String", _colours(whole["speaker_colours"])),
         # « Apparence de la fenêtre »
         "corner": ("Int", _whole(0, 3)), "size": ("Int", _whole(60, 200, 10)), "opacity": ("Int", _whole(0, 100, 5)),
-        "room_opacity": ("Int", _whole(0, 100, 5)), "rounded": ("Bool", _switch), "logo": ("Bool", _switch),
+        "room_opacity": ("Int", _whole(0, 100, 5)), "grid_opacity": ("Int", _whole(0, 100, 5)),
+        "room_edge": ("Bool", _switch), "logo_inside": ("Bool", _switch), "rounded": ("Bool", _switch), "logo": ("Bool", _switch),
         "channels": ("Bool", _switch), "count": ("Bool", _switch),  # the pages' own: the TV never shows how many objects there are
+        "infos_opacity": ("Int", _whole(0, 100, 5)),  # « Infos de lecture » over the video
         # The heat map of the TV, which the pages follow, and one's own colours for it
         "heatmap": ("Bool", _switch), "heat_objects": ("Int", _whole(0, 1)), "heat_flat": ("Int", _whole(0, 1)),
         "heat_colours": ("Int", _whole(0, 3)), "heat_original": ("Bool", _switch),
         "heat_custom": ("String", _colours(whole["heat_custom"])),
+        # « Binaural »: the view for those who listen with headphones (dome.py)
+        "binaural_look": ("Int", _whole(0, 2)), "binaural_view": ("Int", _whole(0, 4)),
+        "binaural_listener": ("Int", _whole(0, 100, 5)),
+        "binaural_headphones": ("Bool", _switch), "binaural_base_colours": ("String", _colours(whole["binaural_base_colours"])),
+        "binaural_height_colours": ("String", _colours(whole["binaural_height_colours"])), "binaural_bass_colours": ("String", _colours(whole["binaural_bass_colours"])),
+        "binaural_headphone_colours": ("String", _colours(whole["binaural_headphone_colours"])),
         # « Couleur d'accentuation »: of what is chosen, in Kodi's windows and on the pages
         "accent": ("Int", _whole(0, 3)),
+        # « Menu du raccourci »: the views the remote's key offers, and the corners of its pictures
+        "remote_menu": ("String", _menu), "menu_square": ("Bool", _switch),
         # The sound
-        "offset_ms": ("Int", _whole(-500, 500, 5)), "prefer_truehd": ("Bool", _switch), "streamed": ("Bool", _switch),
+        "offset_ms": ("Int", _whole(-500, 500, 5)), "prefer_truehd": ("Bool", _switch), "streamed": ("Bool", _switch), "read_twice": ("Bool", _switch),
+        # The picture's analysis over the video (picture.py), which has its own page and settings
+        "picture_view": ("Int", _whole(0, 2)), "picture_display": ("Int", _whole(0, 2)),
+        "picture_corner": ("Int", _whole(0, 4)), "picture_size": ("Int", _whole(30, 100, 10)),
+        "picture_black": ("Bool", _switch), "picture_opacity": ("Int", _whole(0, 100, 10)),
+        "picture_edges": ("Bool", _switch), "picture_names": ("Bool", _switch), "picture_peak": ("Bool", _switch), "picture_tools": ("String", _tools), "picture_tools_wide": ("String", _tools),
+        "picture_tools_alone": ("String", _tools), "picture_curve": ("Int", _whole(0, 3)), "picture_cie": ("Int", _whole(0, 3)), "picture_wave": ("Int", _whole(0, 3)), "picture_wide": ("Int", _whole(0, 1)),
     }
 
 
+TOLD = {"binaural": "Bool"}  # those a page is told and cannot change: that one follows Kodi's own option (viewer.Viewer._headphones())
+
 # Kodi's words the pages need for them (strings.po), as its own windows have them.
 OPTION_WORDS = (
-    32002, 32003, 32004, 32005, 32006, 32007, 32008, 32009, 32010, 32011, 32018, 32019, 32020, 32021, 32023, 32027,
+    32002, 32003, 32004, 32005, 32006, 32007, 32008, 32009, 32010, 32011, 32018, 32019, 32020, 32021, 32023, 32027, 32041,
     32030, 32032, 32044, 32045, 32046, 32047, 32048, 32049, 32051, 32082, 32085, 32088, 32108, 32110, 32111, 32212,
     32213,
     32243, 32244, 32245, 32246, 32247, 32248, 32249, 32250, 32301, 32302, 32303, 32311, 32312, 32313, 32321, 32322,
@@ -863,6 +1525,14 @@ OPTION_WORDS = (
     32309, 32372, 32373, 32376, 32383, 32384, 32385, 32388, 32389, 32390, 32393, 32394, 32398, 32399,
     32401, 32402, 32403, 32404, 32405, 32406, 32410, 32412, 32413, 32414, 32415, 32416, 32419,
     32420, 32421, 32426, 32428, 32429, 32430, 32431, 32440, 32441, 32442, 32443, 32445, 32446, 32447,
+    32534, 32535, 32536, 32537, 32538, 32539, 32540, 32541, 32542, 32544, 32547, 32548, 32549, 32550, 32551, 32553, 32555, 32557,
+    32558, 32562, 32563, 32598, 32600, 32601, 32602, 32603, 32667, 32804, 32805,
+    # « Menu du raccourci » and its views, as menuwindow.py and quickmenu.py have them: the sections, the views, what each shows,
+    # their names in the menu, those of their kinds, the corners
+    32612, 32613, 32616, 32617, 32664, 32614, 32615, 32455, 32456, 32607, 32610, 32667, 32618, 32619, 32509, 32510, 32608, 32620, 32666,
+    32622, 32623, 32037, 32665, 32034, 32035, 32040, 32042, 32625, 32626, 32621,
+    32567, 32909, 32570, 32572, 32573, 32574, 32575, 32576, 32577, 32578, 32580, 32581, 32582, 32583, 32781, 32782, 32783, 32584, 32585,
+    32784, 32785, 32786, 32794, 32795, 32796, 32798, 32800, 32801, 32802, 32885, 32886,
 )
 
 
@@ -881,15 +1551,15 @@ def options_fixed(say):
         "rooms": [[scene.room_told(name, frame, False) for frame in scene.FRAMES] for name in scene.ROOMS],  # app.js tallRoom()
         "frames": list(scene.FRAMES), "seats": list(scene.SEAT_KINDS),
         "balls": [list(rgb) for rgb in c.BALLS], "loudness": stops(scene.LOUDNESS_MADE),
-        "heat": stops(heat.COLOURS["green"]), "palettes": list(c.PALETTES),
+        "heat": stops(heat.COLOURS["green"]), "palettes": list(c.PALETTES), "heights": [[level, list(rgb)] for level, rgb in c.HEIGHTS],
     }
 
 
 def options_told(addon):
-    """{setting: its value now}, those of OPTIONS. Colours never chosen are empty in the settings: told as
+    """{setting: its value now}, those of OPTIONS and TOLD. Colours never chosen are empty in the settings: told as
     the windows would write them, which the pages read."""
     told, whole = {}, _whole_colours()
-    for name, (kind, _) in _options().items():
+    for name, kind in {**{name: kind for name, (kind, _) in _options().items()}, **TOLD}.items():
         try:
             told[name] = getattr(addon, "getSetting" + kind)(name)
             if name in whole:
@@ -957,35 +1627,20 @@ def heat_room_told(room):
     }
 
 
-def heat_tables(media=MEDIA, room="classic", frame="tight", tall=False):
-    """What the pages' heat maps need of the TV's tables (tools/make_heat.py), as JSON: where each dot
-    is, and what a sound at each place along the walls does to each ball on the floor; those of the room
-    drawn (scene.ROOMS) in its frame (scene.FRAMES), "tall" or not (scene.room_tall()), if it has its own."""
-    import scene
-
-    table = lambda name: os.path.join(media, scene.room_file(media, name, room, frame, bool(tall)))  # noqa: E731
-    with open(table("heat_dots.bin"), "rb") as file:
-        dots = json.loads(file.readline())
-    with open(table("heat_balls.bin"), "rb") as file:
-        about = json.loads(file.readline())
-        table = zlib.decompress(file.read())
-    count = len(about["balls"])
-    at = sum(wide * high for _, _, wide, high in about["balls"]) * 25  # heat.Balls.STEPS pictures of each
-    heats = struct.unpack("<%dH" % (about["places"] * count), table[at : at + 2 * about["places"] * count])
-    return json.dumps({"dots": dots["dots"], "depth": dots["depth"], "height": dots["height"],
-                       "balls": [heats[k : k + count] for k in range(0, len(heats), count)]},
-                      separators=(",", ":")).encode()
-
-
 def _handler(hub):
-    files = {"/": "index.html"}
+    import views
+    from words import LANGUAGES
+
+    files = dict.fromkeys(("/", "/picture", "/infos"), "index.html")  # it opens on that view the first time
     files.update({"/" + name: name for name in os.listdir(PAGE)})
     logos = {"/logo/" + name: name for name in os.listdir(MEDIA) if name.startswith("logo_") and name.endswith(".png")}
-    tables = {}  # of each room drawn, made when a page first asks
+    # The pictures of the shortcut's menu: a view of the page has the same
+    logos.update({"/media/" + name: name for name in os.listdir(MEDIA) if name.startswith("menu_") and name.endswith((".png", "_square.jpg"))})
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         server_version = "SpatialVision"
+        timeout = 60  # seconds: a phone that left without a word would keep its connections for good
 
         def log_message(self, *_):
             pass  # nothing of the kind in Kodi's log
@@ -996,25 +1651,37 @@ def _handler(hub):
                 return
             path, _, query = self.path.partition("?")
             if path == "/events":
-                self._events(_want(query))
+                self._events(_want(query), "light" in parse_qs(query, keep_blank_values=True))
+            elif path == "/versions":
+                self._send(200, json.dumps(hub.versions(), separators=(",", ":")).encode(), "application/json", "no-store")
             elif path == "/clock":
                 self._send(200, json.dumps({"now": time.monotonic()}).encode(), "application/json", "no-store")
+            elif path == "/infos/next":  # the playback info: "after" the number of what it has, in the language "lang"
+                want = parse_qs(query)
+                asked, language = want.get("after", ["0"])[0], want.get("lang", ["en"])[0]
+                self._send(200, json.dumps(hub.inform_page(int(asked) if asked.isdigit() else 0, language if language in LANGUAGES else "en"), separators=(",", ":")).encode(), "application/json", "no-store")
+            elif path == "/picture/next":  # the picture's analysis: "after" the number of the one it has
+                want = parse_qs(query)
+                asked = (want.get("after") or ["0"])[0]
+                less, light = want.get("less", ["0"])[0], want.get("light", [""])[0]
+                self._send(200, hub.look(int(asked) if asked.isdigit() else 0, int(less) if less in tuple("0123456") else 0, want.get("who", [self.client_address[0]])[0][:16],
+                                         "jpeg" in want, "film" in want, int(light) if light.isdigit() else None, "away" in want), "application/octet-stream", "no-store")
+            elif path == "/picture/film":  # the film itself, from "at" seconds on
+                try:
+                    start = max(0.0, float(parse_qs(query)["at"][0]))
+                except (KeyError, ValueError):
+                    self._plain(400, "No.")
+                    return
+                self._film(start if start < 1e6 else 0.0, "both" in query)
             elif path in files:
                 self._file(os.path.join(PAGE, files[path]))
             elif path in logos:
                 self._file(os.path.join(MEDIA, logos[path]), "max-age=86400")  # asked for with the version
-            elif path == "/heat":  # asked for with the add-on's version, the room, its frame and whether it is tall
-                import scene
-
-                asked = parse_qs(query)
-                room = (asked.get("room") or ["classic"])[0]
-                room = room if room in ("classic", "listening", "high") else "classic"
-                frame = (asked.get("frame") or ["tight"])[0]
-                frame = frame if frame in scene.FRAMES else "tight"
-                tall = frame == "wide" and (asked.get("tall") or [""])[0] == "1"
-                if (room, frame, tall) not in tables:
-                    tables[room, frame, tall] = heat_tables(room=room, frame=frame, tall=tall)
-                self._send(200, tables[room, frame, tall], "application/json", "max-age=86400")
+            elif path.startswith("/views/") and path.endswith(".png") and path[7:-4] in hub.view_files:
+                try:
+                    self._file(hub.view_files[path[7:-4]], "max-age=86400")  # asked for with its name
+                except OSError:  # another one is being made
+                    self._plain(404, "Not found.")
             else:
                 self._plain(404, "Not found.")
 
@@ -1023,7 +1690,11 @@ def _handler(hub):
             /remember, the same: whether that is kept from one video to the next.
             /speakers, what the speaker layout window saves (layout_wish): written in the settings.
             /options, {setting: value}, one or several of OPTIONS (options_wish): the same.
-            /player, the play bar's {"pause": true or false} or {"seek": seconds} (player_wish): done by Kodi."""
+            /picture, {"on": true or false}: the picture's analysis over the video, or not.
+            /infos, the same: the playback info over the video, or not.
+            /show, {"view": "heat-fog" or another, or null}: that view over the video, or none (show_wish).
+            /views, {"views": [all of one's own, in their order]} (views.wish): kept, for all pages and for the shortcut's menu.
+            /player, the play bar's {"pause": true or false}, {"seek": seconds} or {"step": pictures} (player_wish): done by Kodi."""
             if not _allowed(self.client_address[0]):
                 self._plain(403, "This page is only available on your home network.")
                 return
@@ -1038,8 +1709,9 @@ def _handler(hub):
                 size = -1
             wish, check, most = {
                 "/tv": (hub.wish, _on, 100), "/remember": (hub.keep, _on, 100),
+                "/views": (hub.keep_views, views.wish, 65536),
                 "/speakers": (hub.choose, layout_wish, 1024), "/options": (hub.change, options_wish, 1024),
-                "/player": (hub.play, player_wish, 100),
+                "/player": (hub.play, player_wish, 100), "/show": (hub.show, show_wish, 100), "/picture": (hub.analyse, _on, 100), "/infos": (hub.inform, _on, 100),
             }.get(self.path.split("?")[0], (None, None, 0))
             if not wish or not same or kind != "application/json" or not 0 < size <= most:
                 self.close_connection = True  # what it sent is left unread: not taken for the next request
@@ -1074,23 +1746,44 @@ def _handler(hub):
         def _send(self, code, body, kind, cache, stamp=None):
             self.send_response(code)
             self.send_header("Content-Type", kind)
-            self.send_header("Content-Length", str(len(body)))
+            parts = body if isinstance(body, tuple) else (body,)
+            self.send_header("Content-Length", str(sum(map(len, parts))))
             self.send_header("Cache-Control", cache)
             if stamp:
                 self.send_header("ETag", stamp)
             self.end_headers()
-            self.wfile.write(body)
+            for part in parts:
+                if part:
+                    self.wfile.write(part)
 
-        def _events(self, want):
+        def _film(self, start, both):
+            """As fast as the page takes it: it reads no more than it needs for some seconds."""
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            self.connection.settimeout(UNREAD)
+            parts = hub.film(start, both)
+            try:
+                for part in parts:
+                    self.wfile.write(part)
+            except OSError:
+                pass  # the page has left, or went on elsewhere in the film
+            finally:
+                parts.close()
+
+        def _events(self, want, light):
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Connection", "close")
             self.end_headers()
             self.close_connection = True
-            page = hub.welcome(want)
+            page = hub.welcome(want, light)
             try:
-                while True:
+                while page in hub.pages or page in hub.slight:  # else it fell far behind: it comes in again by itself
                     try:
                         data = page.get(timeout=ALIVE)
                     except queue.Empty:
@@ -1108,6 +1801,7 @@ def _handler(hub):
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 64  # a page asks for its files all at once, and several pages may open together
 
 
 def serve(hub, port):
@@ -1135,8 +1829,10 @@ def _say(**what):
 
 def main(options):
     sys.path.insert(0, HERE)
+    ending.gently()
     options = json.loads(options)
     hub = Hub(_say, version())
+    hub.device = options.get("device")
     server = serve(hub, options["port"])
     if server is None:
         _say(log="web page: port %d is used by another program, see the add-on's settings" % options["port"],

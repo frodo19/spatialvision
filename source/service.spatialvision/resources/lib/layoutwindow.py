@@ -9,8 +9,8 @@ Kodi cannot measure a text: every x is fixed. A value of the column is right-ali
 left-aligned just after its colour square, and the "‹" before a right-aligned value is part of its text.
 Only fonts every skin has (font13 is the one Kodi falls back on), and only the add-on's own pictures.
 
-Each call to a control waits for Kodi's GUI. So all that may ever be seen is made once, at the start,
-and each control is shown or hidden by one window property, as overlay.py does: its visible condition is
+Each call to a control waits for Kodi's GUI. So all that may ever be seen is made once, at the start, by
+Kodi itself from one file (skinfile.py), and each control is shown or hidden by one window property, as overlay.py does: its visible condition is
 String.Contains(Window(Home).Property(spatialvision.speakers),_token_). A key then changes that property
 once, so that the whole window changes in the same frame, and the few texts that changed.
 
@@ -21,12 +21,13 @@ import os
 import unicodedata
 
 import scene
+from colours import ACCENTS
 from words import sayer
 
 from scene import (
     _DEPTH, _HEIGHT, BALL, BEHIND, CUBE_PICTURE, CUBES, DRIVER_PICTURE, EAR, FIRST_PAIRS, FLOOR_ORDER, FLOORS,
     FOUR_CORNERS, PAIR_KINDS, PAIRS, PANEL_H, PANEL_W, PLACES, SEAT_HIDES, SEAT_KINDS, SEATS, SHADOW_LIGHT, SPOTS_UP,
-    STAND_SHADOW, STAND_WIDTH, STEM_LIGHT, SUBWOOFERS, Layout, lifted, project,
+    STAND_WIDTH, STEM_LIGHT, SUBWOOFERS, Layout, lifted, project,
 )
 
 # ---- The values, and how they change -----------------------------------------------------------------
@@ -277,10 +278,6 @@ TEXT, DIM, SOFT = (236, 239, 244), (150, 158, 172), (196, 202, 212)
 PANEL_FILL, ROW_LINE, GROUP_LINE = (27, 30, 37), (44, 48, 57), (52, 57, 68)
 BUTTON_FILL, BUTTON_EDGE = (38, 42, 51), (70, 76, 90)
 # « Couleur d'accentuation » (the setting accent): the colour of what is chosen, and of a second line on it.
-ACCENTS = (((88, 86, 214), (222, 222, 255)),  # Indigo, the first
-           ((96, 106, 124), (226, 230, 238)),  # Graphite
-           ((168, 36, 58), (255, 224, 230)),  # Bordeaux
-           ((37, 99, 235), (220, 232, 255)))  # Bleu roi
 ACCENT, ON_DIM = ACCENTS[0]
 KIND = {"floor": (214, 222, 235), "height": (178, 140, 255), "top": (255, 205, 90), "sub": (60, 63, 70)}
 GREY = (214, 222, 235)  # the lines and shadows below a speaker up high, as on the TV
@@ -300,7 +297,7 @@ BASE_LINE = 0.41
 
 ROOM_AREA = (40, 140, 1110, 830)  # x, y, w, h: the room and every place a speaker may have, as big as fits
 PANEL = (1180, 40, 700, 1000)  # the column
-ROW_H, GROUP_H, TOP_PAD = 90, 42, 20  # a row of the other windows (colourwindow.py); this one has up to ten:
+ROW_H, GROUP_H, TOP_PAD = 88, 42, 20  # a row of the other windows (colourwindow.py); this one has up to ten:
 LAYOUT_ROW_H, ROW_GAP, ROW_LIFT = 84, 6, 4.5  # lower ones, so far apart, what they have inside that much higher
 TEXT_X = PANEL[0] + 34  # where the rows' words start
 EDGE = PANEL[0] + PANEL[2] - 34  # where "›" ends
@@ -412,13 +409,13 @@ def room_box():
     to fit in the same panel, and a window that shows both frames has the same box for each."""
     if _BOX:
         return _BOX[0]
-    drawn, framed, was_tall = scene.ROOM, scene.FRAME, scene.TALL
+    drawn, framed, was_tall, view = scene.ROOM, scene.FRAME, scene.TALL, scene.VIEW
     half = CUBES["glass"][0]
     x0 = y0 = float("inf")
     x1 = y1 = -float("inf")
     for frame, tall in [(frame, tall) for frame in scene.FRAMES for tall in (False, True)]:
-        scene.use_room(scene.ROOMS[0], frame, tall)
-        for place in PLACES.values():
+        scene.use_room(scene.ROOMS[0], frame, tall, "default")
+        for place in map(scene.stood, PLACES.values()):
             across, up, near = project(*lifted(*place, half))
             r = near * CUBE_PICTURE / 2 * 0.75  # the cube, without its picture's empty edge
             x0, y0, x1, y1 = min(x0, across - r), min(y0, up - r), max(x1, across + r), max(y1, up + r)
@@ -427,7 +424,7 @@ def room_box():
         for corner in ((x, y, z) for x in (-wide, wide) for y in (-deep, deep) for z in (0.0, high)):
             across, up, _ = project(*corner)
             x0, y0, x1, y1 = min(x0, across - line), min(y0, up - line), max(x1, across + line), max(y1, up + line)
-    scene.use_room(drawn, framed, was_tall)
+    scene.use_room(drawn, framed, was_tall, view)
     ax, ay, aw, ah = ROOM_AREA
     k = min(aw / (x1 - x0), ah / (y1 - y0))
     _BOX.append((ax + aw / 2 - (x0 + x1) / 2 * k, ay + ah / 2 - (y0 + y1) / 2 * k, k))
@@ -528,14 +525,27 @@ class _Plan:
         start = len(self.specs)
         self.room()
         if scene.pick_frame(scene.FRAME) == "wide":  # the room "tall" or not, as the pairs chosen have it
-            self.specs = in_heights(self.specs, start, len(self.specs))
+            self.specs = in_heights(self.specs, start, len(self.specs), self.other_room())
         self.top()
         self.legend()
         self.column()
         return self.specs
 
+    def other_room(self):
+        """The controls of room(), were the room drawn "tall" if it is not, and the other way round: as many, in the
+        same order (in_heights())."""
+        specs, self.specs = self.specs, []
+        scene.use_room(scene.ROOM, scene.FRAME, not scene.TALL)
+        try:
+            self.room()
+        finally:
+            scene.use_room(scene.ROOM, scene.FRAME, not scene.TALL)
+            found, self.specs = self.specs, specs
+        return found
+
     def room(self):
         """The room as the TV shows it, every speaker it may have in each look, and the seats."""
+        places = {name: scene.stood(place) for name, place in PLACES.items()}  # as the room drawn has them
         left, top, k = room_box()
         studio = (left, top, PANEL_W * k, PANEL_H * k)
         self.image("studio.png", studio)
@@ -547,26 +557,36 @@ class _Plan:
         # up in the air there, on their stands (« Pieds des enceintes »), dark or light as chosen: tokens()
         stands = getattr(self, "stands", scene.STANDS[0])
         lined = [name for name in speakers if PLACES[name][2] > EAR or scene.FLOATING and stands != "none"]
+        bases = scene.bases_of([places[name] for name in speakers], stands)
         hides = min(SEAT_HIDES.values()) if SEAT_HIDES else 2.0
         looks = [(look, look[0]) + CUBES[look][:2] for look in ("glass", "solid")]
 
         def marks(names, prefix):
-            """Each one's shadow, then its line to the floor; a token for each look."""
+            """What is on the floor below each one (its light there, or its stand's base), then its line to the floor; a
+            token for each look."""
             shadows, stems = [], []
-            for name in names:
-                place = PLACES[name]
+            # those up high first: a stand and its base are over the line and the light of one right above
+            for name in sorted(names, key=lambda name: PLACES[name][2] <= EAR):
+                place = places[name]
                 for look, letter, half, ball in looks:
-                    across, up, near = project(*lifted(*place, half))
-                    _, floor, _ = project(place[0], place[1], 0.0)
+                    _, up, near = project(*lifted(*place, half))
+                    kind = stands if place[2] <= EAR else None
+                    across, floor = scene.stand_foot(*place[:2], kind) if kind else scene.foot(*place[:2], bases)
                     line = floor - up - near * _corner_y(place, half)
                     if line <= 1.0:
                         continue
                     fx, fy, zoom = left + across * k, top + floor * k, near * ball / BALL
                     token = prefix + letter + name.lower()
-                    dark = place[2] <= EAR and stands == "dark"  # a dark stand: a thin bar, its shadow black
+                    dark = kind == "dark"  # a dark stand: a thin bar
                     wide = STAND_WIDTH * 28 * zoom * k if dark else 2 * k
-                    shadows.append(("shadow.png", (fx - 14 * zoom * k, fy - 7 * zoom * k, 28 * zoom * k, 14 * zoom * k),
-                                    *(((0, 0, 0), STAND_SHADOW) if dark else (GREY, SHADOW_LIGHT)), token))
+                    if kind:
+                        x, y, *size = scene.base_box(*place[:2])
+                        shadows.append(("base_%s.png" % name, (left + x * k, top + y * k, size[0] * k, size[1] * k),
+                                        scene.BASE_RIM[kind], 1.0, token))
+                    else:
+                        x, y, _ = project(place[0], place[1], 0.0)
+                        shadows.append(("shadow_%s.png" % name, (left + (x - 14 * zoom) * k, top + (y - 7 * zoom) * k,
+                                                                 28 * zoom * k, 14 * zoom * k), GREY, SHADOW_LIGHT, token))
                     stems.append(("stand.png" if dark else "white.png", (fx - wide / 2, fy - line * k, wide, line * k),
                                   *((WHITE, 1.0) if dark else (GREY, STEM_LIGHT)), token))
             for each in shadows + stems:
@@ -609,23 +629,23 @@ class _Plan:
         # Behind the objects (there are none here) what a glass cube shows of its back; the one chosen glows.
         for name in speakers:
             colour, seen, n = KIND[kinds[name]], SEEN[kinds[name]], name.lower()
-            cx, cy, near = middle(PLACES[name], glass)
+            cx, cy, near = middle(places[name], glass)
             size = near * CUBE_PICTURE * k
             if name in high:
                 centred("lw_halo.png", cx, cy, size * 1.6, ACCENT, 0.9, "k" + n)
             centred("behind_%s.png" % name, cx, cy, size, colour, seen, "g" + n)
             if name in high:
                 centred("behind_%s.png" % name, cx, cy, size, colour, 1.0, "k" + n)
-                sx, sy, far = middle(PLACES[name], solid)
+                sx, sy, far = middle(places[name], solid)
                 centred("lw_halo.png", sx, sy, far * CUBE_PICTURE * k * 1.6, ACCENT, 0.9, "h" + n)
         for name in speakers:
             colour, seen, n = KIND[kinds[name]], SEEN[kinds[name]], name.lower()
-            cx, cy, near = middle(PLACES[name], glass)
+            cx, cy, near = middle(places[name], glass)
             size = near * CUBE_PICTURE * k
             centred("glass_%s.png" % name, cx, cy, size, colour, seen, "g" + n)
             if name in high:
                 centred("glass_%s.png" % name, cx, cy, size, colour, 1.0, "k" + n)
-            sx, sy, far = middle(PLACES[name], solid)
+            sx, sy, far = middle(places[name], solid)
             centred("solid_%s.png" % name, sx, sy, far * CUBE_PICTURE * k, colour, 1.0, "s" + n)
 
     def top(self):
@@ -776,11 +796,13 @@ TALL_TOKENS = {False: "rp", True: "rt"}  # the room drawn as it is now: not "tal
 OWN_LINES = ("studio.png", "lw_ceiling.png")  # each room's own: shown as it is, not zoomed
 
 
-def in_heights(specs, start, end):
+def in_heights(specs, start, end, others):
     """The window's controls (`specs`, those of the room drawn now from `start` to `end`, "tall" or not as
     scene.TALL says) so that the room may be drawn as the other too: each of its pictures zoomed as that one
     has it while its token is seen (spec.zoom: Kodi's animation), the room's own lines of each shown with its
-    token (spec.tall: which room's file it shows). Returns the controls, those lines of the other added."""
+    token (spec.tall: which room's file it shows). The speakers on a wall up high are at the top in each (scene.stood()),
+    which is not as high: each of their pictures goes where it is among the other's controls (`others`), zoomed about
+    its middle, then slid (spec.slide). Returns the controls, those lines of the other added."""
     room, frame, tall = scene.ROOM, scene.FRAME, scene.TALL
     focal, centre = scene._FOCAL, (scene._CENTRE_X, scene._CENTRE_Y)
     scene.use_room(room, frame, not tall)
@@ -792,8 +814,9 @@ def in_heights(specs, start, end):
     mine, other = TALL_TOKENS[tall], TALL_TOKENS[not tall]
     zoom = ("conditional", "effect=zoom start=100 end=%.4f center=%.2f,%.2f time=0 reversible=false condition=%s"
             % (100.0 * k, fixed[0], fixed[1], CONDITION % other))
+    on_wall = tuple(name.lower() for name, place in PLACES.items() if place[2] == scene.WALL_TOP)  # as tokens end
     out = specs[:start]
-    for spec in specs[start:end]:
+    for spec, there in zip(specs[start:end], others):
         out.append(spec)
         if spec.kind != "image":
             continue
@@ -802,6 +825,12 @@ def in_heights(specs, start, end):
             twin = Spec("image", spec.box, other, file=spec.file, colour=spec.colour)
             twin.tall = not tall
             out.append(twin)
+        elif spec.token and spec.token.endswith(on_wall) and not spec.file.startswith("shadow_"):  # its shadow stays on the floor
+            (x, y, w, h), (ox, oy, ow, oh) = spec.box, there.box
+            spec.zoom = ("conditional", "effect=zoom start=100 end=%.4f,%.4f center=%.2f,%.2f time=0 reversible=false condition=%s"
+                         % (100.0 * k, 100.0 * (k if w == h else oh / h), x + w / 2.0, y + h / 2.0, CONDITION % other))
+            spec.slide = ("conditional", "effect=slide start=0,0 end=%.2f,%.2f time=0 reversible=false condition=%s"
+                          % (ox + ow / 2.0 - x - w / 2.0, oy + oh / 2.0 - y - h / 2.0, CONDITION % other))
         else:
             spec.zoom = zoom
     return out + specs[end:]
@@ -818,6 +847,7 @@ def use_accent(addon):
 
 def window(addon, media=None, choice=None):
     """The window, made and set to the settings (or to `choice`), not shown yet: run() shows it."""
+    import skinfile
     import xbmcgui
 
     use_accent(addon)
@@ -825,7 +855,7 @@ def window(addon, media=None, choice=None):
     room, frame = drawn_room(addon), drawn_frame(addon)
     scene.use_room(room, frame, False)
 
-    class Window(xbmcgui.WindowDialog):
+    class Window(skinfile.Window):
         def __init__(self):
             super().__init__()  # drawn on 1280 x 720, whatever the screen
             folder = media or os.path.join(addon.getAddonInfo("path"), "resources", "media")
@@ -844,24 +874,29 @@ def window(addon, media=None, choice=None):
                 if spec.kind == "image":
                     if spec.file == "screen.png":
                         spec.colour = _argb(WHITE, self.choice.screen)
+                    if spec.file.startswith("shadow_"):  # it ends where the floor does
+                        spec.file = scene.shadow_file(folder, spec.file[7:-4])
                     path = scene.room_file(folder, spec.file, tall=getattr(spec, "tall", None))
-                    spec.control = xbmcgui.ControlImage(*spec.box, os.path.join(folder, path), colorDiffuse=spec.colour)
+                    spec.control = skinfile.Image(*spec.box, os.path.join(folder, path), colorDiffuse=spec.colour)
                 else:
                     spec.said = spec.say(self.choice) if callable(spec.say) else spec.say
-                    spec.control = xbmcgui.ControlLabel(*spec.box, spec.said, font=spec.font,
-                                                        textColor=spec.colour, alignment=spec.align)
+                    spec.control = skinfile.Label(*spec.box, spec.said, font=spec.font,
+                                                  textColor=spec.colour, alignment=spec.align)
                 controls.append(spec.control)
-            self.addControls(controls)  # all at once: one call
+            self.addControls(controls)
+            self.will_change(spec for spec in self.specs if callable(spec.say))
             for spec in self.specs:
-                if spec.token:  # only once it is in the window: Kodi forgets it before
+                if spec.token:
                     spec.control.setVisibleCondition(CONDITION % spec.token)
                 if getattr(spec, "zoom", None):
-                    spec.control.setAnimations([spec.zoom])
+                    slide = getattr(spec, "slide", None)
+                    spec.control.setAnimations([slide, spec.zoom] if slide else [spec.zoom])  # the last is done first
             self.update()
 
         def update(self):
             """Show what goes with the values and the row chosen (the room "tall" or not among them): the texts
             that changed, then all at once."""
+            self.gather()
             seen = tokens(self.choice, self.focus)
             for spec in self.specs:
                 if spec.kind == "label" and callable(spec.say) and (spec.token is None or spec.token in seen):
@@ -870,6 +905,7 @@ def window(addon, media=None, choice=None):
                         spec.control.setLabel(text)
                         spec.said = text
             shown = "".join("_%s_" % token for token in sorted(seen))
+            self.give()
             if shown != self.shown:
                 self.home.setProperty(PROPERTY, shown)
                 self.shown = shown
@@ -914,6 +950,14 @@ def window(addon, media=None, choice=None):
     return Window()
 
 
+def fresh():
+    """The add-on as its settings are now: the one a window was opened with has them all as they were then, and would write
+    them all, those changed on the web page meanwhile too."""
+    import xbmcaddon
+
+    return xbmcaddon.Addon("service.spatialvision")
+
+
 def save(addon, before, after):
     """Write the settings that changed: the service then makes its room again by itself."""
     old = before.settings()
@@ -924,6 +968,7 @@ def save(addon, before, after):
 
 def run(addon):
     """The settings' button: the window, then the settings written if Enregistrer was pressed."""
+    import skinfile
     import xbmcgui
 
     before = Choice.read(addon)
@@ -931,7 +976,7 @@ def run(addon):
     try:
         shown.doModal()
         if shown.saved:
-            save(addon, before, shown.choice)
+            save(fresh(), before, shown.choice)
     finally:
         xbmcgui.Window(HOME).clearProperty(PROPERTY)
-        del shown
+        skinfile.keep(shown)

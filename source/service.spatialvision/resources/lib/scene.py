@@ -13,6 +13,7 @@ import itertools
 import math
 import os
 
+import dome
 from path import Path
 
 # The panel's own size, in pixels of a 1920x1080 skin. studio.png is drawn for it.
@@ -22,7 +23,10 @@ MAX_OBJECTS = 24
 
 SILENT_DB = -70.0
 STALE = 0.35  # seconds after which a level not followed by another is over
+HELD = 1.5  # and one that is followed by another: decoded in haste, they may be as far apart as that
+BLOCK = 0.012  # seconds of sound the engine decodes at a time: a level's last ones begin at the time it is told for
 FIRST = 0.6  # seconds of sound the very first level may stand for
+HAIR = 0.35  # seconds after the moment asked for in which the first sound may be
 FORGOTTEN = 1.5  # seconds after which a level has fallen far below any that counts (FALL)
 WEIGHED = 0.9  # and of how loud the speakers were
 FALL = 120.0  # dB a second at which a level that stopped sounding fades
@@ -84,11 +88,28 @@ BALL, BALL_EDGE = 34, 0.34
 EAR = 0.02  # up to that height it is on the floor, with no line to it
 STEM_LIGHT, SHADOW_LIGHT = 0.31, 0.56  # how opaque its line to the floor is, and its shadow there
 # « Pieds des enceintes » (the setting speaker_stands, its values in this order): in the high room, a stand
-# under each speaker at ear height: "dark", a thin round bar, opaque (stand.png), STAND_WIDTH of its shadow's
-# width, its shadow on the floor black and that opaque; "light", as the line below one up high; or "none".
+# under each speaker at ear height: "dark", a thin round bar, opaque (stand.png), STAND_WIDTH of the width of the
+# shadow one up high has; "light", as the line below one up high; or "none". It stands on a flat round base
+# (base_<speaker>.png, tools/make_bases.py).
 STANDS = ("dark", "light", "none")
-STAND_WIDTH, STAND_SHADOW = 0.16, 0.69
+STAND_WIDTH = 0.16
 STAND_EDGE, STAND_MIDDLE = (34, 37, 44), (86, 93, 108)  # the bar's greys: at its sides, and in its middle
+# The base: how far it goes from its middle and how thick it is, in the room's units, less all that a wall leaves no
+# place for: half round against one, a quarter in a corner; its rim's grey, for each kind of stand (its top and its side are
+# darker: tools/make_bases.py); and how many panel pixels wide its picture is at the room's centre, half as high.
+BASE_ROUND, BASE_THICK = 0.062, 0.012
+BASE_RIM = {"dark": (104, 112, 130), "light": (150, 156, 165)}
+BASE_PICTURE = 26
+# The line below what is in a wall stands beside that wall, inside the room: so far from it, in the room's units, is
+# its middle at least; and that of a dark stand (foot()).
+LINE_IN, STAND_IN = 0.014, 0.0175
+BESIDE = 1.0 - BASE_ROUND  # no further than that from the middle, each way, a thing is near no wall and no stand: foot() is right below it
+# « Enceintes au repos » shown (the setting speakers_always): what a cube is while nothing is heard of it, below
+# its own colour once something is: its grey, and how opaque, of glass or solid. Of glass, only its front (glass_), an
+# empty cube whose back is filled by the sound: its colours stay as they are. A subwoofer's box is as ever, unlit; of glass,
+# with its edges in that grey too, REST_EDGES opaque.
+REST = {"glass": ((158, 166, 180), 0.85), "solid": ((96, 102, 114), 1.0)}
+REST_EDGES = 0.55
 # As no speaker moves, each has pictures of its own, drawn as seen from here: that many
 # panel pixels wide at the room's centre, the middle of the cube in the middle.
 CUBE_PICTURE = 44
@@ -126,9 +147,9 @@ ROOM = "classic"
 #          right wall is seen against it, as one against the left wall is; framed in the same place under the
 #          title (_framed()), tall or not: only the room's lines and fill differ (_TALL_FOLDERS).
 #   raised « Dans la pièce »: the walls as in "wide", the ceiling as far above the speakers' places: all inside,
-#          those up high under it. Seen as "tight" is, the room a little smaller about a point of the panel:
+#          those up high under it, all as high: those on a wall too (stood()). Seen as "tight" is, the room a little smaller about a point of the panel:
 #          the same pictures of the speakers, the subwoofers and the seats, smaller (as 0.27.0 drew "wide").
-# The speakers, and the objects that go to them, are at the same places of the room in each.
+# The speakers, and the objects that go to them, are at the same places of the room in each, but for that.
 FRAMES = ("tight", "wide", "raised")
 FRAME = "tight"
 ROOM_CLEAR = 0.01  # in "wide" and "raised", between such a speaker and the wall, in the room's units
@@ -143,13 +164,33 @@ _CAMERAS = {"tight": (_YAW, _PITCH, _DISTANCE), "wide": (-0.13, _PITCH, _DISTANC
 # middle of its width where "tight" has it.
 _BAND = (55.129, 383.569)
 
+# ---- « Vue » (the setting room_view, its values in the order of VIEWS): where the room is seen from.
+#   default  each frame's own camera (_CAMERAS), a little from the side.
+#   front    from the back of the room, straight on.
+#   top      from above, the front of the room at the top. The only one with a true perspective (_plain()):
+#            with the depth taken at the floor, as in the others, the ceiling would hide it.
+#   side     from beyond the right wall, the front of the room on the right.
+# The page has views of its own: this one is the TV's alone.
+VIEWS = ("default", "front", "top", "side")
+VIEW = "default"
+_VIEW_CAMERAS = {"front": (0.0, _PITCH, _DISTANCE), "top": (0.0, math.pi / 2, _DISTANCE), "side": (-math.pi / 2, 0.12, _DISTANCE)}
+_WIDEST = 588.0  # panel pixels: the room is no wider, seen from the side: its nearest speakers are in the window
+
+
+def _plain(pitch):
+    """How much of its height above the floor counts in how near a thing is: none (project()), but seen from above."""
+    return 1.0 if pitch > 1.0 else 0.0
+
+
+_LENS = 0.0  # that of the room drawn
+
 
 def _seen(x, y, z, camera):
     """project()'s (right / depth, up / depth) of a point in the room's units (y and z not scaled)."""
     yaw, pitch, distance = camera
     right = x * math.cos(yaw) - y * math.sin(yaw)
     ahead = x * math.sin(yaw) + y * math.cos(yaw)
-    depth = distance + ahead * math.cos(pitch) + _LOOK_Z * math.sin(pitch)
+    depth = distance + ahead * math.cos(pitch) + (_LOOK_Z - _plain(pitch) * z) * math.sin(pitch)
     return right / depth, (ahead * math.sin(pitch) + (z - _LOOK_Z) * math.cos(pitch)) / depth
 
 
@@ -160,6 +201,9 @@ def _framed(height, margin, camera, middle):
             for z in (0.0, height)]
     across, up = [right for right, _ in seen], [high for _, high in seen]
     focal = (_BAND[1] - _BAND[0]) / (max(up) - min(up))
+    if focal * (max(across) - min(across)) > _WIDEST:  # seen from the side: as wide as fits, in the middle of _BAND
+        focal = _WIDEST / (max(across) - min(across))
+        return focal, (sum(_BAND) + focal * (max(up) + min(up))) / 2.0, middle - focal * (min(across) + max(across)) / 2.0
     return focal, _BAND[0] + focal * max(up), middle - focal * (min(across) + max(across)) / 2.0
 
 
@@ -172,6 +216,7 @@ def _middle(focal, centre_x, height):
 # A speaker on a wall up high has the top of its cube at the ceiling.
 _LIFT = CUBES["glass"][0] / _HEIGHT
 WALL_TOP = (1.0 - 2.0 * _LIFT) / (1.0 - _LIFT)
+_TOP = WALL_TOP  # how high it is in the room drawn: at the ceiling's place where the ceiling is above it (use_room())
 # Where each may stand, as the room shows it: x, y, z as project() takes them, after in_studio().
 PLACES = {
     "L": (-1.0, 1.0, 0.0), "C": (0.0, 1.0, 0.0), "R": (1.0, 1.0, 0.0),
@@ -269,6 +314,16 @@ for _name in ROOMS:
     _focal, _centre_y, _ = _framed(_height + _MARGINS["raised"], _MARGINS["raised"], _CAMERAS["raised"], _middle_x)
     _ROOM_SHAPES[_name, "raised"] = (_height, _focal, _centre_y, _base, _ROOM_SHAPES[_name, "tight"][4])
 _CLASSIC_HEIGHT = _HEIGHT
+# In the other views (VIEWS): each room framed the same way, "raised" standing for the "tall" one too (the same
+# walls and ceiling, seen from the same place).
+_VIEW_SHAPES = {}
+for _view, _camera in _VIEW_CAMERAS.items():
+    for _name in ROOMS:
+        _height, _, _, _base, _ = _ROOM_SHAPES[_name, "tight"]
+        for _frame in FRAMES:
+            _over = _MARGINS[_frame] if _frame == "raised" else 0.0
+            _focal, _centre_y, _centre_x = _framed(_height + _over, _MARGINS[_frame], _camera, PANEL_W / 2.0)
+            _VIEW_SHAPES[_view, _name, _frame] = (_height, _focal, _centre_y, _base, _centre_x)
 
 # What each seat's picture shows of the panel, in each room (SEATS: the room's) and frame; in "wide", as
 # tools/frame_seats.py finds them (the pictures are drawn as seen from its camera, tools/seats.py).
@@ -309,6 +364,37 @@ _FOLDERS = {
 # speaker layout window and the heat maps (tools/make_media.py, make_window_media.py, make_heat.py,
 # make_fog.py); the rest is that of the room in "wide", made smaller (_TALL_SHAPES).
 _TALL_FOLDERS = {"classic": "wide_tall", "listening": "wide_tall", "high": "high_wide_tall"}
+# The seats in the other views, in the classic and the listening room in "tight" (tools/frame_seats.py); elsewhere
+# the same pictures, larger or smaller.
+_VIEW_SEATS = {
+    ("front", "classic"): dict(armchair=(240, 196, 160, 105), sofa=(194, 196, 252, 105), radar=(272, 254, 96, 39)),
+    ("front", "listening"): dict(armchair=(250, 242, 140, 68), sofa=(204, 242, 232, 68), radar=(272, 254, 96, 39)),
+    ("top", "classic"): dict(armchair=(273, 160, 94, 100), sofa=(247, 160, 146, 100), radar=(291, 190, 58, 58)),
+    ("top", "listening"): dict(armchair=(279, 171, 82, 103), sofa=(252, 171, 136, 103), radar=(291, 190, 58, 58)),
+    ("side", "classic"): dict(armchair=(247, 202, 178, 108), sofa=(244, 202, 185, 117), radar=(271, 283, 98, 21)),
+    ("side", "listening"): dict(armchair=(225, 267, 180, 59), sofa=(221, 267, 188, 69), radar=(271, 283, 98, 21)),
+}
+for (_view, _name), _boxes in list(_VIEW_SEATS.items()):
+    for _frame in FRAMES:
+        for _other in ROOMS:
+            if _other == _name or _other == "high" and _name == "classic":
+                _VIEW_SEATS[_view, _other, _frame] = _smaller(_boxes, _VIEW_SHAPES[_view, _name, "tight"],
+                                                              _VIEW_SHAPES[_view, _other, _frame])
+
+
+def _view_folders(view, name, frame, tall):
+    """Where the pictures of the room `name` seen in `view` (not the default one) are looked for, in this order:
+    the listening room's seats, sunk; those of its lines, picture surface and fill, in a folder for each height and frame;
+    the speakers and the fog, in one for the classic height and one for the high room's; the floor's heat maps, in
+    one for the walls through the speakers and one ("_wide") for those beyond them; the seats and the subwoofers, the
+    same in all, larger or smaller (tools/make_views.py)."""
+    frame = "raised" if tall and frame == "wide" else frame
+    high, beyond = "_high" if name == "high" else "", "" if frame == "tight" else "_" + frame
+    return tuple(dict.fromkeys(
+        [view + "_listening"] * (name == "listening") + [view + high + beyond, view + high]
+        + [view + "_wide"] * bool(beyond) + [view]))
+
+
 _ROOM_FILES = {}  # (media folder, folder of a room): the names of the pictures it has of its own
 SEAT_FADE = 0.12  # "listening": how deep under the floor its seat fades out (tools/seats.py, app.js)
 
@@ -324,23 +410,63 @@ def room_tall(pairs):
     return any(kind == "inline" for _, kind in (pairs or ()))
 
 
-def use_room(name, frame=None, tall=None):
+def pick_view(name):
+    """The view `name` (VIEWS), the default one for any other."""
+    return name if name in VIEWS else VIEWS[0]
+
+
+def use_room(name, frame=None, tall=None, view=None):
     """Draw the room `name` (ROOMS) from now on, in the frame `frame` (FRAMES; None: the one drawn now), "tall"
-    or not (room_tall(); None: as the room drawn now is; in "wide" only): project(), lifted(), SEATS,
-    room_box(), room_file()."""
+    or not (room_tall(); None: as the room drawn now is; in "wide" only), seen in `view` (VIEWS; None: the one drawn
+    now): project(), lifted(), SEATS, room_box(), room_file()."""
     global ROOM, FRAME, _HEIGHT, _FOCAL, _CENTRE_Y, _BASE, FLOATING, _ROOM_MARGIN, _CENTRE_X, _YAW, _PITCH, _DISTANCE
-    global TALL, _RAISE
+    global TALL, _RAISE, _TOP, VIEW, _LENS
+    VIEW = VIEW if view is None else pick_view(view)
     ROOM = name if name in ROOMS else ROOMS[0]
     FRAME = FRAME if frame is None else pick_frame(frame)
     TALL = bool(TALL if tall is None else tall)
     tall = TALL and FRAME == "wide"  # in "wide" only
     _HEIGHT, _FOCAL, _CENTRE_Y, _BASE, _CENTRE_X = _TALL_SHAPES[ROOM] if tall else _ROOM_SHAPES[ROOM, FRAME]
     _YAW, _PITCH, _DISTANCE = _CAMERAS[FRAME]
+    if VIEW != "default":
+        _HEIGHT, _FOCAL, _CENTRE_Y, _BASE, _CENTRE_X = _VIEW_SHAPES[VIEW, ROOM, "raised" if tall else FRAME]
+        _YAW, _PITCH, _DISTANCE = _VIEW_CAMERAS[VIEW]
+    _LENS = _plain(_PITCH)
     _ROOM_MARGIN = _MARGINS[FRAME]
     _RAISE = _ROOM_MARGIN if tall or FRAME == "raised" else 0.0
+    _TOP = 1.0 if _RAISE else WALL_TOP
     FLOATING = _BASE is not None
     SEATS.clear()
-    SEATS.update(_TALL_SEATS[ROOM] if tall else _ROOM_SEATS[ROOM, FRAME])
+    SEATS.update(_VIEW_SEATS[VIEW, ROOM, "raised" if tall else FRAME] if VIEW != "default" else
+                 _TALL_SEATS[ROOM] if tall else _ROOM_SEATS[ROOM, FRAME])
+
+
+SEAT_AT = 0.05  # how far to the front of the room its middle is
+
+
+def behind_seat(place, kind):
+    """Whether what is below a speaker there is behind the seat `kind` (SEAT_KINDS), and so drawn before it: seen from
+    behind, that of a speaker in front of a seat as wide as a sofa; from the side, that of one beyond any seat."""
+    if kind not in SEATS or VIEW == "top":
+        return False
+    return place[0] < 0.0 if VIEW == "side" else place[1] > SEAT_HIDES.get(kind, 9.0)
+
+
+def beyond_seat(place):
+    """Whether what is at that place of the room, wherever it is, is further from the one who looks than the seat."""
+    return VIEW != "top" and (place[0] < 0.0 if VIEW == "side" else place[1] > SEAT_AT)
+
+
+def near_foot():
+    """The middle of the edge at a cube's foot on the side one sees, as corner_at() takes it: its line to the floor
+    begins there."""
+    return (1, 0, -1) if VIEW == "side" else (0, -1, -1)
+
+
+def stood(place):
+    """One of PLACES as the room drawn has it: a speaker on a wall up high is as high as fits under the ceiling. Where
+    that is above the speakers' places ("raised", "tall"), it is as high as those on the ceiling."""
+    return (place[0], place[1], _TOP) if place[2] == WALL_TOP else place
 
 
 def room_box():
@@ -350,17 +476,147 @@ def room_box():
     return 1.0 + _ROOM_MARGIN, 1.0 + _ROOM_MARGIN / _DEPTH, 1.0 + _RAISE / _HEIGHT
 
 
-def _folders(name, frame, tall):
-    """Where the pictures of the room `name` in the frame `frame`, "tall" or not, are looked for (_FOLDERS)."""
+def floor_corners():
+    """The panel's (x, y) of the corners of the floor drawn, one after the other around it: what lies on it, the shadows,
+    ends there."""
+    wide, deep, _ = room_box()
+    return [project(x, y, 0.0)[:2] for x, y in ((-wide, -deep), (-wide, deep), (wide, deep), (wide, -deep))]
+
+
+def foot(x, y, bases=(), inside=LINE_IN, up=0.0):
+    """The panel's (x, y) of the foot of the line down from what is at (x, y) in the room: right below it, but no nearer to a
+    wall than `inside`, so that no side of the line is in the wall or beyond it; `up`: how far above the floor. `bases`:
+    where the stands are (bases_of()): above one, the line ends on its base."""
+    wide, deep, _ = room_box()
+    for base_x, base_y in bases:
+        if abs(x - base_x) < BASE_ROUND and abs(y - base_y) * _DEPTH < BASE_ROUND:
+            up = BASE_THICK
+    wide, deep = wide - inside, deep - inside / _DEPTH
+    return project(min(max(x, -wide), wide), min(max(y, -deep), deep), up / _HEIGHT)[:2]
+
+
+def stand_foot(x, y, kind):
+    """The same of a speaker's stand (STANDS): on its base."""
+    return foot(x, y, (), STAND_IN if kind == "dark" else LINE_IN, BASE_THICK)
+
+
+def bases_of(places, kind):
+    """[(x, y)] of the stands of that kind (STANDS) the speakers at these places have, in the room drawn."""
+    return [place[:2] for place in places if place[2] <= EAR] if FLOATING and kind in ("dark", "light") else []
+
+
+def base_box(x, y):
+    """(left, top, width, height) in the panel of the picture of the base of the stand there."""
+    across, floor, near = project(x, y, 0.0)
+    wide = BASE_PICTURE * near
+    return across - wide / 2.0, floor - 0.285 * wide, wide, wide / 2.0  # a little higher: its top is above the floor
+
+
+def sides_of(corners):
+    """[(a, b, c)] of a flat shape with these corners: a * x + b * y + c is how far inside each of its sides a point is."""
+    found, (mx, my) = [], (sum(each) / len(corners) for each in zip(*corners))
+    for (x0, y0), (x1, y1) in zip(corners, corners[1:] + corners[:1]):
+        long = math.hypot(x1 - x0, y1 - y0)
+        a, b = (y0 - y1) / long, (x1 - x0) / long
+        c = -(a * x0 + b * y0)
+        turn = 1.0 if a * mx + b * my + c > 0.0 else -1.0
+        found.append((turn * a, turn * b, turn * c))
+    return found
+
+
+def shadow_file(media, name):
+    """The shadow on the floor below the speaker `name`: one of its own, that ends where the floor does, if it is that close
+    to a wall (tools/make_shadows.py)."""
+    own = "shadow_%s.png" % name
+    return own if room_file(media, own) != own or own in _files_of(media, "") else "shadow.png"
+
+
+SURFACE = (0.72, 0.12, 0.80)  # the picture surface on the front wall: half its width, its foot and its top (tools/make_media.py)
+
+
+def surface():
+    """The middle of the picture surface in the panel: (its x and y, how wide the surface is, how many degrees it goes down
+    toward the right); None in the views that show it from its side or from above."""
+    if VIEW in ("top", "side"):
+        return None
+    deep = room_box()[1]
+    left, right = ([project(x, deep, z)[:2] for z in SURFACE[1:]] for x in (-SURFACE[0], SURFACE[0]))
+    (x0, y0), (x1, y1) = ([sum(each) / 2.0 for each in zip(*side)] for side in (left, right))
+    return (x0 + x1) / 2.0, (y0 + y1) / 2.0, math.hypot(x1 - x0, y1 - y0), math.degrees(math.atan2(y1 - y0, x1 - x0))
+
+
+# The format's logo in the middle of it (« Logo »: « Sur l'image »), alone or with the words after it. In parts of
+# its width: how high the logo is, the space before the words, and the most both may take.
+INSIDE_HIGH, INSIDE_GAP, INSIDE_WIDE = 0.21, 0.045, 0.86
+SEEN = {"auro_3d": (34, 64), "dolby_atmos": (19, 106), "dolby_digital": (19, 107), "dolby_digital_plus": (19, 102),
+        "dolby_truehd": (19, 107), "dts": (1, 64), "dts_hd_hra": (20, 95), "dts_hd_ma": (20, 97), "dts_x": (9, 84)}
+# ^ the first and the last row of each logo_*.png, of its 108, with something drawn
+NAME_FOOT = 64  # the row its name ("Dolby", "dts") stands on, in all
+WORDS_HIGH = {"auro_3d": 28, "dts": 40, "dts_hd_hra": 34, "dts_hd_ma": 34}  # rows the capitals of the words beside it
+WORDS_ROWS = 36  # take, to go with its name, and those beside any other: four fifths of "Dolby"
+
+
+def logo_heart(logo):
+    """How far down in its picture the middle of what a logo shows is, 0 to 1."""
+    return sum(SEEN.get(logo, (0, 108))) / 216.0
+
+
+def logo_words(logo):
+    """In parts of the height of a logo's picture: how far down in it its name stands, and how high the capitals of the
+    words beside it are to be, to go with it."""
+    return NAME_FOOT / 108.0, WORDS_HIGH.get(logo, WORDS_ROWS) / 108.0
+
+
+def logo_inside(logo, shape):
+    """(left, top, width, height) in the panel of the logo alone in the middle of the picture surface, so many times as
+    wide as it is high, and how many degrees it goes down toward the right (surface(), which must be seen)."""
+    across, up, long, degrees = surface()
+    high = min(INSIDE_HIGH, INSIDE_WIDE / shape) * long
+    return (across - shape * high / 2.0, up - logo_heart(logo) * high, shape * high, high), degrees
+
+
+MARGIN = 40  # how far a window is from the picture's sides, in 1080p pixels
+EDGE_PAD, EDGE_LEAST = 8, 6  # « Contre le bord »: panel pixels of the window's background beyond all that is in the
+# room, and how far from the picture's side it ends at least, in 1080p pixels
+
+
+def edge_of(corner, scale, skin, sides=None):
+    """(how far a window in that corner goes past its margin, how much of its background is left out there), in pixels,
+    for the room's outer line to be MARGIN from the picture's side (« Contre le bord »): as far as all that is in the
+    room, and a little of the background beyond, stays in the picture. `sides`: another drawing's than the room's."""
+    first, last, least, most = sides or room_sides()
+    line, outer = (first, least) if "left" in corner else (PANEL_W - last, PANEL_W - most)
+    blank, cut = max(0.0, line * scale), max(0.0, (outer - EDGE_PAD) * scale)
+    blank -= max(0.0, (blank - cut) - (MARGIN - EDGE_LEAST) * skin)
+    return int(round(max(0.0, blank))), int(round(min(cut, max(0.0, blank) + (MARGIN - EDGE_LEAST) * skin)))
+
+
+def room_sides():
+    """The panel's x of the leftmost and the rightmost line of the room drawn, and those of all that is in it: speakers
+    in its corners may go beyond its lines."""
+    wide, deep, high = room_box()
+    half = CUBES["glass"][0]
+    lines = [project(x, y, z)[0] for x in (-wide, wide) for y in (-deep, deep) for z in (0.0, high)]
+    cubes = [project(x + a * half, y + b * half / _DEPTH, z)[0] for x in (-1, 1) for y in (-1, 1) for z in (0.0, 1.0)
+             for a in (-1, 1) for b in (-1, 1)]
+    return min(lines), max(lines), min(lines + cubes), max(lines + cubes)
+
+
+def _folders(name, frame, tall, view=None):
+    """Where the pictures of the room `name` in the frame `frame`, "tall" or not, are looked for (_FOLDERS), as seen
+    in `view` (None: the one drawn now)."""
+    view = VIEW if view is None else pick_view(view)
+    if view != "default":
+        return _view_folders(view, name, frame, tall)
     folders = _FOLDERS[name, frame]
     return ((_TALL_FOLDERS[name],) + folders) if tall and frame == "wide" else folders
 
 
-def room_folder(name=None, frame=None, tall=None):
+def room_folder(name=None, frame=None, tall=None, view=None):
     """The folder of the media directory the pictures of its own of the room `name` in the frame `frame`,
     "tall" or not (those drawn now for None) go to: "" for the classic room in "tight" (tools/)."""
     folders = _folders(ROOM if name is None else name, FRAME if frame is None else pick_frame(frame),
-                       TALL if tall is None else tall)
+                       TALL if tall is None else tall, view)
     return folders[0] if folders else ""
 
 
@@ -372,7 +628,7 @@ def room_told(name=None, frame=None, tall=None):
     (tools/make_fog.py), as far above it as in the classic room. "walls": where its walls and its ceiling are
     drawn, in the same units (room_box()): half its width, half its depth, its height; "frame", which of
     FRAMES; "tall", whether its ceiling is higher (in "wide" only); "camera", the yaw and pitch it is seen
-    from on the TV (the page's first view)."""
+    from in the default view (the page's first one, whatever the TV's: VIEWS)."""
     name = ROOM if name is None else name if name in ROOMS else ROOMS[0]
     frame = FRAME if frame is None else pick_frame(frame)
     height, _, _, base, _ = _ROOM_SHAPES[name, frame]
@@ -397,19 +653,24 @@ def fog_ear():
     return room_told()["ear"]
 
 
-def room_file(media, name, room=None, frame=None, tall=None):
-    """The picture `name` as the room drawn (or the room `room` in the frame `frame`, "tall" or not) has it:
-    "<folder>/<name>" if it has its own (_FOLDERS, _TALL_FOLDERS), else `name`."""
+def _files_of(media, folder):
+    """The names of the pictures in that folder of the media directory: looked at once."""
+    files = _ROOM_FILES.get((media, folder))
+    if files is None:
+        try:
+            files = frozenset(os.listdir(os.path.join(media, folder)))
+        except OSError:
+            files = frozenset()
+        _ROOM_FILES[(media, folder)] = files
+    return files
+
+
+def room_file(media, name, room=None, frame=None, tall=None, view=None):
+    """The picture `name` as the room drawn (or the room `room` in the frame `frame`, "tall" or not, in `view`) has it:
+    "<folder>/<name>" if it has its own (_FOLDERS, _TALL_FOLDERS, _view_folders()), else `name`."""
     for folder in _folders(ROOM if room is None else room, FRAME if frame is None else pick_frame(frame),
-                           TALL if tall is None else tall):
-        files = _ROOM_FILES.get((media, folder))
-        if files is None:
-            try:
-                files = frozenset(os.listdir(os.path.join(media, folder)))
-            except OSError:
-                files = frozenset()
-            _ROOM_FILES[(media, folder)] = files
-        if name in files:
+                           TALL if tall is None else tall, view):
+        if name in _files_of(media, folder):
             return folder + "/" + name
     return name
 
@@ -445,15 +706,57 @@ class Layout:
         self.things = list(names)
         self.names = [name for name in self.things if not name.startswith("S")]  # the speakers
         self.subs = [number for number, name in enumerate(self.things) if name.startswith("S")]
-        self.places = [PLACES[name] for name in self.things]
         self.kinds = [_kind(name) for name in self.things]
         # Where in Atmos's room each plays from: a pair up high, at the ceiling whatever its own place; the
         # surrounds at the sides, a little behind or not.
         self.aims = [_aim(name) for name in self.things]
         self._shares = {}
+        self._drawn = {}  # by _TOP: places, _ceiling(), peak
         # Who plays the bass, and how much of it: each subwoofer all of it, as its cube shows.
         self.lows = [(number, 1.0) for number in self.subs]
         self._heard = {}
+
+    def _room(self):
+        """(places, ceiling, peak) in the room drawn: where the speakers are; how far out the ceiling's rows are in
+        front, in the middle and behind: [(half its width, part of the room's depth, its height)]; and the least of
+        those heights.
+
+        The rows are where the speakers up high are: at the walls with those on a wall (Height), closer with those on
+        the ceiling (Top). Where there is no pair, as the nearest one has it, and in the middle where the straight
+        line from the front one to the rear one is, right above the listener: a sound that goes from one speaker to
+        the next, on a wall or on the ceiling, stays on the line between them. With none at all, as with Tops."""
+        found = self._drawn.get(_TOP)
+        if found is None:
+            places, rows = [stood(PLACES[name]) for name in self.things], {}
+            for name, kind, (x, _, z) in zip(self.things, self.kinds, places):
+                if kind in KINDS_UP:
+                    rows[_spot(name)] = abs(x), 1.0 if kind == "height" else OVERHEAD, z
+            first = rows.get("front") or rows.get("middle") or rows.get("rear") or (OVERHEAD, OVERHEAD, 1.0)
+            last = rows.get("rear") or rows.get("middle") or first
+            middle = rows.get("middle") or (first if first == last else tuple(
+                (a * last[1] + b * first[1]) / (first[1] + last[1]) for a, b in zip(first, last)))
+            found = self._drawn[_TOP] = places, (first, middle, last), min(first[2], middle[2], last[2])
+        return found
+
+    @property
+    def places(self):
+        """Where each is shown, in the room drawn (stood())."""
+        return self._room()[0]
+
+    @property
+    def peak(self):
+        """The height an object at the ceiling is shown at, the least there is of it: its colour is the ceiling's."""
+        return self._room()[2]
+
+    def drawn(self, x, y, z):
+        """Where in the room shown something is that Atmos has there: in front, behind, left, right and as high as
+        the film has it, the ceiling as wide and as deep as the speakers up high are (_room()). So what is at the
+        place of one of them is in its cube. With those on the ceiling (Top), or none, as in_studio()."""
+        first, middle, last = self._room()[1]
+        row, far = first if y >= 0.0 else last, abs(y)
+        across = middle[0] + (row[0] - middle[0]) * far
+        return (x * (1.0 - (1.0 - across) * z), y * (1.0 - (1.0 - row[1]) * z),
+                z * (middle[2] + (row[2] - middle[2]) * far))
 
     def for_heat(self):
         """The same room, for the heat maps: the bass shared among the subwoofers, as their power adds
@@ -471,7 +774,7 @@ class Layout:
 
         In between the speakers that play it, where their loudness puts it. But what two speakers on both
         sides of the listener play together is heard from each side."""
-        key = (x, y, z)
+        key = (x, y, z, _TOP)
         found = self._heard.get(key)
         if found is None:
             found = heard_between([(self.places[number], part) for number, part in self.shares(x, y, z)])
@@ -562,8 +865,9 @@ class Layout:
         return [self.floor, self.subwoofers, self.written(), self.behind]
 
     def told(self):
-        """This room as the web page is told it (app.js layoutOf()): the speakers it draws, and its meters."""
-        return {"text": self.text, "names": self.things, "places": [list(place) for place in self.places], "kinds": self.kinds,
+        """This room as the web page is told it (app.js layoutOf()): the speakers it draws, and its meters. Their
+        places are those of PLACES: the page has them as its room does (its stood())."""
+        return {"text": self.text, "names": self.things, "places": [list(PLACES[name]) for name in self.things], "kinds": self.kinds,
                 "meters": [[name, number] for name, number in self.meters()], "subs": self.subs}
 
     def meters(self):
@@ -626,14 +930,31 @@ class Layout:
 
     def __getstate__(self):
         state = dict(self.__dict__)
-        state["_shares"], state["_heard"] = {}, {}
+        state["_shares"], state["_heard"], state["_drawn"] = {}, {}, {}
         return state
 
     def __eq__(self, other):
-        return isinstance(other, Layout) and other.things == self.things and other.lows == self.lows
+        return type(other) is type(self) and other.things == self.things and other.lows == self.lows
 
     def __hash__(self):
         return hash(tuple(self.things))
+
+
+class Mix(Layout):
+    """The original mix's room, for the heat maps (the setting heat_original): what the film has, whatever the
+    listener's speakers are. Its channels are those of STANDARD, and all is where the film has it: the ceiling is as
+    wide and as deep as the floor, a sound in one of its corners is drawn there, and so are the channels up high."""
+
+    def __init__(self):
+        super().__init__(STANDARD)
+        self._places = [(*PLACES[name][:2], 0.0) if kind in ("floor", "sub") else aim
+                        for name, kind, aim in zip(self.things, self.kinds, self.aims)]
+
+    def _room(self):
+        return self._places, ((1.0, 1.0, 1.0),) * 3, 1.0
+
+    def drawn(self, x, y, z):
+        return x, y, z
 
 
 ACROSS = 140.0  # degrees round the listener: two speakers that far apart are each heard on their own side
@@ -724,13 +1045,14 @@ def project(x, y, z):
     room drawn smaller (the high one): what is drawn that much smaller.
 
     Depth is taken at the floor whatever the height, as a shift lens does: what
-    is upright stays so, and an object is right above its place on the floor.
+    is upright stays so, and an object is right above its place on the floor. But from above (_LENS), where
+    it is as near as it is high.
     """
     y *= _DEPTH
     z = z * _HEIGHT - _LOOK_Z
     right = x * math.cos(_YAW) - y * math.sin(_YAW)
     ahead = x * math.sin(_YAW) + y * math.cos(_YAW)
-    depth = _DISTANCE + ahead * math.cos(_PITCH) + _LOOK_Z * math.sin(_PITCH)
+    depth = _DISTANCE + ahead * math.cos(_PITCH) + (_LOOK_Z - _LENS * (z + _LOOK_Z)) * math.sin(_PITCH)
     up = ahead * math.sin(_PITCH) + z * math.cos(_PITCH)
     return (
         _CENTRE_X + _FOCAL * right / depth,
@@ -808,7 +1130,8 @@ def rgb(z):
 
 
 def in_studio(x, y, z):
-    """Where in the room shown something is that Atmos has there."""
+    """Where in the room shown something is that Atmos has there, the speakers up high being on the ceiling, as in
+    today's 7.1.4 (STANDARD). In the listener's room: Layout.drawn()."""
     closer = 1.0 - (1.0 - OVERHEAD) * z
     return x * closer, y * closer, z
 
@@ -857,6 +1180,13 @@ def speaker(label, place):
     return (x / reach, y / reach, z / reach) if reach > 0.01 else place
 
 
+def _heard_from(place):
+    """Which way a fixed channel is from the listener, as its decoder has it: a point on a sphere 1 wide each way."""
+    x, y, z = place[0], place[1] / CIRCLE, place[2]
+    size = math.sqrt(x * x + y * y + z * z)
+    return (x / size, y / size, z / size) if size > 0.01 else (0.0, 0.0, 0.0)
+
+
 def _last(told, when):
     """Of (film time, value...) in order, what holds at that time, or will at first."""
     value = told[0][1] if told else None
@@ -870,16 +1200,23 @@ def _last(told, when):
 class Scene:
     """The room around now: decoded ahead, so a little of what comes is known."""
 
-    def __init__(self, channels=None, layout=None):
+    whole = False  # whether an Atmos film's fixed channels are shown as the objects they are (the binaural view)
+    _swell = None  # what finds its sounds that grow, once asked: large()
+
+    def __init__(self, channels=None, layout=None, mixed=False):
         self.layout = layout or Layout(STANDARD)  # the speakers shown, and how their sound is shared out
+        self.mixed = mixed  # whether the objects are where the film has them (« Placement »), see place()
         self.objects = {}  # index -> {"fixed", "label"}, those there now
         self.paths = collections.defaultdict(Path)
         self._levels = collections.defaultdict(collections.deque)  # (film time, dB)
+        self._means = collections.defaultdict(collections.deque)  # the same, not at its loudest but all along (swell.py)
         self._ahead = collections.deque()  # the other events, until their time
         self.known = 0.0  # film time up to which all that happens has been told
         self._first = None  # and from which on
+        self.asked = None  # the film time it is begun for: what is told of a hair later holds there too, as in a film that is paused there
+        self._early = None  # the film times of the first thing told then, and of the first levels
         self._beds = {}  # index -> label, of those the film says are fixed channels
-        self._heard = None  # film time up to which levels have been told
+        self._heard = self._since = None  # film time up to which levels have been told, and had been the time before
         self._times, self._volumes = [], []  # film times, and the dB of each speaker then
         # By object: (film time, the place it is near to or None, whether right there).
         self._stands = collections.defaultdict(collections.deque)
@@ -913,12 +1250,22 @@ class Scene:
         while events:
             when, kind, index, values = events.popleft()
             self.known = max(self.known, when)
-            self._first = when if self._first is None else self._first
+            if self._first is None:
+                self._first = when
+                if self.asked is not None and self.asked < when <= self.asked + HAIR:
+                    self._first, self._early = self.asked, [when, None]
             if index >= MAX_OBJECTS:
                 continue
+            if self._early:
+                when = self._from(when, kind)
             if kind == "level":
-                self._levels[index].append((when, values[0]))
-                self._heard = when
+                # The loudest since the last ones told, up to the end of the block of that time: a sound that begins
+                # or ends does within that. So it is put in the middle: at its end, all would come late.
+                if when != self._heard:
+                    self._since, self._heard = self._heard, when
+                at = when if self._since is None or when - self._since > HELD else min(when, (self._since + when) / 2 + BLOCK)
+                self._levels[index].append((at, values[0]))
+                self._means[index].append((at, values[-1]))
                 continue
             if kind == "xyz":
                 self.paths[index].add(when, tuple(values[:3]))
@@ -938,6 +1285,18 @@ class Scene:
                 self._beds[index] = values[1]
             self._ahead.append((when, kind, index, values))
 
+    def _from(self, when, kind):
+        """That time, or for the very first ones the moment asked for, a hair before."""
+        first, loud = self._early
+        if kind != "level":
+            return self.asked if when == first else when
+        if loud is None:
+            loud = self._early[1] = when
+        if when != loud or when > first + HAIR:
+            self._early = None
+            return when
+        return self.asked
+
     def advance(self, now):
         """Bring the room to film time `now`; after a pause, a little earlier is asked about."""
         while self._ahead and self._ahead[0][0] <= now:
@@ -956,8 +1315,8 @@ class Scene:
                 past.popleft()
         while self._moves and self._moves[0] < now - PAST:
             self._moves.popleft()
-        for levels in self._levels.values():
-            while levels and levels[0][0] < now - 1.0:
+        for levels in (*self._levels.values(), *self._means.values()):
+            while levels and (levels[1][0] < now - 1.0 if len(levels) > 1 else levels[0][0] < now - HELD - 1.0):
                 levels.popleft()
 
     def _stand(self, index, when, x=0.0, y=0.0, z=-9.0):
@@ -1098,9 +1457,9 @@ class Scene:
     def level(self, index, when):
         """dB at that film time: up at once, then falling gently, like a meter.
 
-        Each level holds until the next one. Those are 1/40 s apart, except for
-        what is decoded in haste, just after a seek: there, up to half a
-        second. The first one only comes at the end of what it stands for.
+        Each level holds until the next one. Those are some 1/30 s apart, but
+        where an engine that cannot tell them more often decodes in haste, just
+        after a seek. The first one only comes at the end of what it stands for.
         """
         return self.levels(index, (when,))[0]
 
@@ -1119,21 +1478,30 @@ class Scene:
             while coming and coming[0] <= when:
                 at, level_db = coming
                 if since is not None:
-                    best = max(held - FALL * max(0.0, at - since - STALE), best - FALL * (at - since))
+                    over = HELD if at - since <= HELD else STALE
+                    best = max(held - FALL * max(0.0, at - since - over), best - FALL * (at - since))
                 best, held, since = max(best, level_db), level_db, at
                 coming = next(told, None)
             if since is not None:
-                found.append(max(held - FALL * max(0.0, when - since - STALE), best - FALL * (when - since)))
+                over = STALE if coming is None or coming[0] - since > HELD else HELD
+                found.append(max(held - FALL * max(0.0, when - since - over), best - FALL * (when - since)))
             else:
                 found.append(coming[1] if coming and coming[0] - when < FIRST else best)
         return found
 
     def place(self, index, when):
-        """Where it is at that film time, None before anything is known of it."""
+        """Where it is shown at that film time, None before anything is known of it: an object where the listener's
+        speakers up high are (Layout.drawn()), or, `mixed`, where the film has it. What the speakers play is the
+        same either way."""
         if index >= MAX_OBJECTS:
             return self.layout.places[index - MAX_OBJECTS]
         place = self.paths[index].at(when)
-        return place and in_studio(*place)
+        return place and (tuple(place) if self.mixed else self.layout.drawn(*place))
+
+    @property
+    def peak(self):
+        """The height an object at the ceiling is shown at, the least there is of it (Layout.peak)."""
+        return 1.0 if self.mixed else self.layout.peak
 
     def places(self):
         """{index: place} of the objects there now, as the film says."""
@@ -1156,7 +1524,7 @@ class Scene:
         around = int(BLINK / step)
         whens = [start + step * k for k in range(-around, count + around)]
         # A channel is only heard from the speakers.
-        shown = [None if _last(self._roles[index], when) else alpha(level_db)
+        shown = [None if self._role(index, when) else alpha(level_db)
                  for when, level_db in zip(whens, self.levels(index, whens))]
         lit = None  # the last step at which it is seen
         for k, opacity in enumerate(shown):
@@ -1184,8 +1552,42 @@ class Scene:
         return set(range(MAX_OBJECTS, self.things)) | {
             index for index, entry in self.objects.items()
             if not entry["fixed"] and self.paths[index].at(now) is not None
-            and not _last(self._roles[index], now)
+            and not self._role(index, now)
         }
+
+    def _role(self, index, when):
+        """The fixed channel that object is at that film time, if it is not to be shown then."""
+        return None if self.whole else self.stands_for(index, when)
+
+    def stands_for(self, index, when):
+        """The fixed channel that object is at that film time, shown as one or not (`whole`)."""
+        return _last(self._roles[index], when)
+
+    def sources(self, whens):
+        """What sounds at each of those film times, in order, whatever plays it: (the channels [(which way the decoder has it
+        from the listener, dB)], the objects [(where the film has it, dB)], the bass's dB)."""
+        found = [([], [], [-100.0]) for _ in whens]
+        for index, entry in sorted(self.objects.items()):
+            label, path = self._beds.get(index), self.paths[index]
+            for when, level_db, (channels, objects, bass) in zip(whens, self.levels(index, whens), found):
+                if label in BASS:
+                    bass.append(level_db)
+                    continue
+                place = path.at(when)
+                if place is None:
+                    continue
+                if entry["fixed"]:
+                    channels.append((_heard_from(place), level_db))
+                else:
+                    objects.append((tuple(place), level_db))
+        return [(channels, objects, max(bass)) for channels, objects, bass in found]
+
+    def large(self, when):
+        """The sound that is spread over many of its points at that film time (swell.Large), None if there is none."""
+        if self._swell is None:
+            from swell import Swell
+            self._swell = Swell()
+        return self._swell.at(self, when)
 
     def moving(self, index, when):
         """How much that object is on its way at that film time, 0 to 1: 0 if it stays where it is or barely
@@ -1218,6 +1620,17 @@ class Scene:
     def has_bass(self):
         """Whether the film has a channel for the subwoofer."""
         return any(self._beds.get(index) in BASS for index in self.objects)
+
+    def ways(self):
+        """Which way each of the film's fixed channels is from the listener, the bass's left out: for the binaural view."""
+        places = (self.paths[index].told(self.known) for index in sorted(self.objects)
+                  if self.objects[index]["fixed"] and self._beds.get(index) not in BASS)
+        return [_heard_from(place) for place in places if place]
+
+    def has_high(self):
+        """Whether the film has anything up high, an object or a channel."""
+        places = (self.paths[index].told(self.known) for index in self.objects)
+        return any(place and place[2] > HIGH for place in places)
 
     def written(self):
         """Its channels the way they are written: "5.1" or, with some overhead, "7.1.4"."""

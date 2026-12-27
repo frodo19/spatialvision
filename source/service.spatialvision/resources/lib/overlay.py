@@ -30,8 +30,8 @@ from panel import (
     WHITE, Job, Panel, View, argb,
 )
 from scene import (
-    BALL, BALL_EDGE, CUBE_PICTURE, CUBES, DRIVER_PICTURE, EAR, MAX_OBJECTS, SEAT_HIDES, SHADOW_LIGHT, STAYS,
-    STAND_SHADOW, STAND_WIDTH, STEM_LIGHT, Layout, STANDARD, corner_at, lifted, project, rgb,
+    BALL, BALL_EDGE, CUBE_PICTURE, CUBES, DRIVER_PICTURE, EAR, MAX_OBJECTS, REST, REST_EDGES, SHADOW_LIGHT, STAYS,
+    STAND_WIDTH, STEM_LIGHT, Layout, STANDARD, corner_at, lifted, project, rgb,
 )
 
 STEM = 200  # the line to the floor as created; zoomed to the height it needs
@@ -245,8 +245,9 @@ class _Set:
     A speaker's cube has the pictures of its look, of which some are shown.
     """
 
-    def __init__(self, token, pictures, stem, shadow, absent):
+    def __init__(self, token, pictures, stem, shadow, absent, below=((STEM_LIGHT, GREY), (SHADOW_LIGHT, GREY))):
         self.token = token
+        self.below = below  # of a speaker: (opacity, colour) of that line, and of its shadow
         shown = "String.Contains(Window(Home).Property(%s),%s)" % (SHOWN, token)
         # Not reversible: an animation is over at once when its set is swapped out.
         self._while_shown = "condition=%s reversible=false " % shown
@@ -269,12 +270,22 @@ class _Set:
         return [("conditional", self._while_shown + effect) for effect in effects] + [self._hide]
 
 
+class _Rest:
+    """What a speaker is while nothing is heard of it (« Enceintes au repos » shown): below its two sets,
+    part of the room, never called while the film plays."""
+    lined = False
+
+    def __init__(self, pictures):
+        self.pictures = pictures
+
+
 class _Slot:
     """One object: the set that is shown, and the one that takes over next."""
 
-    def __init__(self, name, sets):
+    def __init__(self, name, sets, rest=None):
         self.name = name  # of the speaker, None for an object
         self.sets = sets
+        self.drawn = [rest] * bool(rest) + sets  # all it has, in the order it is drawn
         self.front = None  # the set shown, None when the object is not there
         self.swap = None  # (film time, set) of the next one, its calls all made
         self.job = None  # the calls of the next one, while they are being made
@@ -286,15 +297,29 @@ class Overlay(Panel):
     _held = False  # the doorstop may look before all is made
 
     def __init__(self, media_dir, view=None, cubes="glass", lines=True, alone=False, object_lines="all", wave=True,
-                 stands="none"):
+                 stands="none", always=False, high=True):
         view = view or View()
         self._swapping = threading.Lock()  # see _turn()
         super().__init__(media_dir, view)
         self.layout = view.layout or Layout(STANDARD)
+        if scene_module.VIEW == "top":  # seen from above, a line down to the floor is hidden by what it is below
+            lines, object_lines, stands = False, "none", "none"
         self.alone = alone  # whether only the objects are shown, without speakers
+        self._always = always  # « Enceintes au repos »: whether they are seen with nothing to play too
+        # Whether this film has anything for the speakers up high: a multichannel one has not, and they are not
+        # shown then, always or not.
+        self.high = high
+        # What is part of the room and never called while the film plays, but goes with the speakers when only the
+        # objects are shown, or those up high: [(control, its colour, whether of one up high)], and which are seen
+        # now (_lasting_wanted()). Told once the film is known.
+        self._lasting, self._lasting_seen = [], self._lasting_wanted()
         # Whether the speakers overhead have one to the floor, and which of the objects: "none",
         # "moving" or "all".
         self._lines, self._object_lines = lines, object_lines
+        # « Pieds des enceintes »: in the high room, a stand under each speaker at ear height, up in the air there:
+        # its line to the floor and its shadow, dark or as those of a speaker up high.
+        self._stood = stands if scene_module.FLOATING else "none"
+        self._bases = scene_module.bases_of(self.layout.places, self._stood)
         self._wave = wave  # « Onde des caissons »: the subwoofers' rings on the floor, in their driver's picture
         self._home = xbmcgui.Window(HOME)
         self.look = None  # no heat map; "cubes" once the cubes are to look otherwise: see set_cubes()
@@ -304,46 +329,57 @@ class Overlay(Panel):
         self._subs = [MAX_OBJECTS + number for number in self.layout.subs]
         # How far the line to the floor has to stay from a thing's middle: it would show through.
         self.edges = [BALL_EDGE * self.ball] * MAX_OBJECTS + [
-            corner_at(place, self.cube, 0, -1, -1, number in self.layout.subs)[1]
+            corner_at(place, self.cube, *scene_module.near_foot(), number in self.layout.subs)[1]
             for number, place in enumerate(self.layout.places)
         ]
         self._ball_px = 2 * self._px(BALL / 2)
         line, wide = 2 * max(1, self._px(1)), 2 * self._px(BALL * 0.4)
+        flat = wide // 2 if scene_module.VIEW != "side" else 2 * max(1, wide // 9)  # as the floor is seen
         # Where the moving pictures are created: at the panel's centre, and zoomed and slid from there.
         self._at = {
             "ball": (self.x - self._ball_px // 2, self.y - self._ball_px // 2, self._ball_px, self._ball_px),
             "stem": (self.x - line // 2, self.y - self._px(STEM), line, self._px(STEM)),
-            "shadow": (self.x - wide // 2, self.y - wide // 4, wide, wide // 2),
+            "shadow": (self.x - wide // 2, self.y - flat // 2, wide, flat),
         }
         # A part that is not there: never added, never called.
         self._absent = _Part(xbmcgui.ControlImage(0, 0, 1, 1, self._file("white.png"), colorDiffuse=CLEAR))
         self.slots = []
         for index in range(MAX_OBJECTS + len(things)):
             name = things[index - MAX_OBJECTS] if index >= MAX_OBJECTS else None
-            self.slots.append(_Slot(name, [self._set(index, name, side) for side in "ab"]))
+            self.slots.append(_Slot(name, [self._set(index, name, side) for side in "ab"],
+                                    self._rest(index, name) if name and always else None))
         for index in self._subs:
             self.slots[index].together = True
         self._sub_effects = 0.0  # effects a subwoofer's way has, about: see _plan()
-        # A wide seat hides the lines and shadows of the speakers before the listener, up to the screen.
-        hides = SEAT_HIDES.get(view.seat_kind) if self.seat else None
+        # The seat hides the lines and shadows of the speakers beyond it (scene.behind_seat()).
         behind = {index for index in range(MAX_OBJECTS, len(self.slots))
-                  if hides is not None and self.layout.places[index - MAX_OBJECTS][1] > hides}
-        # « Pieds des enceintes »: in the high room, a stand under each speaker at ear height, up in the air
-        # there: its line to the floor and its shadow, dark or as those of a speaker up high, but always seen,
-        # as the seat is: part of the room, never called while the film plays. {index: (stem, shadow)}
-        self.stands = {} if alone or stands not in ("dark", "light") or not scene_module.FLOATING else self._stands(
-            stands == "dark")
+                  if self.seat and scene_module.behind_seat(self.layout.places[index - MAX_OBJECTS], view.seat_kind)}
+        # What is below the speakers goes with each: seen while it is (_set()). With those always shown it is part
+        # of the room, as the seat is, never called while the film plays: {index: (stem, shadow)}
+        self.stands = self._stands() if always else {}
         # In the order they are drawn: an object at a speaker's place is inside its glass. The lines to
         # the floor go over the subwoofers, as the web page draws them: never cut by a box on the floor.
-        sets = [each for slot in self.slots for each in slot.sets]
-        hidden = [each for index in sorted(behind) for each in self.slots[index].sets]
+        slots = list(self.slots)
+        if scene_module.VIEW == "side":  # the far speakers first: they are named from the front on
+            slots.sort(key=lambda slot: (slot.name is not None, slot.name and self.layout.places[self.layout.things.index(slot.name)][0]))
+        sets = [each for slot in slots for each in slot.drawn]
+        hidden = [each for index in sorted(behind) for each in self.slots[index].drawn]
         seen = [each for each in sets if each not in hidden]
-        lined = lambda group, name: [getattr(each, name).control for each in group if each.lined]  # noqa: E731
-        stood = lambda behind_seat, part: [pair[part] for index, pair in sorted(self.stands.items())  # noqa: E731
-                                           if (index in behind) == behind_seat]
-        pictured = lambda *names: [  # noqa: E731
-            each.pictures[name].control for name in names for each in sets if name in each.pictures]
-        self._add(under=[*stood(True, 1), *lined(hidden, "shadow"), *stood(True, 0), *lined(hidden, "stem")], over=[
+        # What is below the speakers: those up high first, a stand and its base are over the line and the light of one
+        # right above.
+        low = lambda index: index >= MAX_OBJECTS and self.layout.places[index - MAX_OBJECTS][2] <= EAR  # noqa: E731
+        around = {id(each) for index, slot in enumerate(self.slots) if low(index) for each in slot.drawn}
+        lined = lambda group, name: [getattr(each, name).control  # noqa: E731
+                                     for each in sorted(group, key=lambda each: id(each) in around) if each.lined]
+        stood = lambda behind_seat, part: [  # noqa: E731
+            pair[part] for index, pair in sorted(self.stands.items(), key=lambda item: (low(item[0]), item[0]))
+            if (index in behind) == behind_seat]
+        beyond = hidden if scene_module.VIEW == "side" else []  # from the side, these speakers themselves are behind the seat
+        pictured = lambda *names, group=None: [  # noqa: E731
+            each.pictures[name].control for name in names for each in (sets if group is None else group)
+            if name in each.pictures and (group is not None or each not in beyond)]
+        self._add(under=[*stood(True, 1), *lined(hidden, "shadow"), *pictured("box", "driver", "edges", group=beyond),
+                         *stood(True, 0), *lined(hidden, "stem"), *pictured("solid", "behind", "glass", group=beyond)], over=[
             *stood(False, 1), *lined(seen, "shadow"), *pictured("box", "driver", "edges"), *stood(False, 0),
             *lined(seen, "stem"), *pictured("solid", "behind", "ball", "glass"),
         ])
@@ -375,12 +411,8 @@ class Overlay(Panel):
     # -- the controls --------------------------------------------------------------------------
 
     def _spot(self, index):
-        """Where a speaker is drawn: (across, up, near, the floor below it, its height). A subwoofer is on
-        the floor in every room."""
-        x, y, z = self.layout.places[index - MAX_OBJECTS]
-        across, up, near = project(*lifted(x, y, z, self.cube, index in self._subs))
-        _, floor, _ = project(x, y, 0.0)
-        return across, up, near, floor, z
+        """Where a speaker is drawn: (across, up, near). A subwoofer is on the floor in every room."""
+        return project(*lifted(*self.layout.places[index - MAX_OBJECTS], self.cube, index in self._subs))
 
     def _after(self, rect, zoom, slide):
         """Where a control created at `rect` is drawn once zoomed (in %) about the panel's centre, then
@@ -392,12 +424,43 @@ class Overlay(Panel):
         wide, high = max(1, int(round(w * zx))), max(1, int(round(h * zy)))
         return int(round(cx - wide / 2.0)), int(round(cy - high / 2.0)), wide, high
 
-    def _fixed(self, index, picture, name):
+    def _fixed(self, index, picture, name, colour=CLEAR):
         """A speaker's picture, made where it is drawn and as big."""
-        across, up, near, _, _ = self._spot(index)
+        across, up, near = self._spot(index)
         size = self._cube_size(index, near, picture)
         return self._image(*self._after(self._at["ball"], (size, size), self._place(across, up)), name,
-                           colorDiffuse=CLEAR)
+                           colorDiffuse=colour)
+
+    def _lasting_wanted(self):
+        """(whether what is always shown of the speakers around the seat is seen now, and of those up high)."""
+        return not self.alone, not self.alone and bool(self.high)
+
+    def _last(self, make, colour, index):
+        """The control `make` makes in that colour: part of the room, seen with the speaker (_show_lasting())."""
+        colour, up = "0x" + colour, self.layout.places[index - MAX_OBJECTS][2] > EAR
+        control = make(colour if self._lasting_seen[up] else CLEAR)
+        self._lasting.append((control, colour, up))
+        return control
+
+    def _show_lasting(self):
+        """Whether only the objects are shown, and whether the film has sound up high, is known once the film
+        is: what goes with the speakers follows."""
+        was, self._lasting_seen = self._lasting_seen, self._lasting_wanted()
+        self._later([(control.setColorDiffuse, colour if self._lasting_seen[up] else CLEAR)
+                     for control, colour, up in self._lasting if was[up] != self._lasting_seen[up]])
+
+    def _rest(self, index, name):
+        """A speaker with nothing to play, always shown: its cube in grey, a subwoofer's box as it is, unlit."""
+        grey, opaque = REST[self.cubes]
+        if index not in self._subs:
+            look = self._names[-1]
+            pictures = {look: ("%s_%s.png" % (look, name), opaque, grey)}
+        elif self.cubes == "glass":
+            pictures = {"box": ("subglass_%s.png" % name, 1.0, WHITE), "edges": ("subedge_%s.png" % name, REST_EDGES, grey)}
+        else:
+            pictures = {"box": ("sub_%s.png" % name, 1.0, WHITE)}
+        return _Rest({part: _Part(self._last(lambda colour, file=file: self._fixed(index, CUBE_PICTURE, file, colour),
+                                             argb((alpha,), tint), index)) for part, (file, alpha, tint) in pictures.items()})
 
     def _set(self, index, name, side):
         token = "_%d%s_" % (index, side)
@@ -410,47 +473,59 @@ class Overlay(Panel):
         elif name.startswith("S"):  # a subwoofer: its box, of glass with glass cubes, solid with solid ones,
             # seen while the bass is heard, as a speaker is; its driver lit as loud as the bass, and the
             # box's edges too (of the solid one, those in front)
-            glass = self.cubes == "glass"
-            pictures = {"box": _Part(self._fixed(index, CUBE_PICTURE, ("subglass_%s.png" if glass else "sub_%s.png") % name)),
+            glass = self.cubes == "glass"  # always shown, its box is there already (_rest())
+            pictures = {} if self._always else {
+                "box": _Part(self._fixed(index, CUBE_PICTURE, ("subglass_%s.png" if glass else "sub_%s.png") % name))}
+            pictures = {**pictures,
                         "driver": _Part(self._fixed(index, DRIVER_PICTURE, ("bass_%s.png" if self._wave else "bass_nowave_%s.png") % name)),
                         "edges": _Part(self._fixed(index, CUBE_PICTURE, ("subedge_%s.png" if glass else "subrim_%s.png") % name))}
         else:  # a speaker: each look has pictures of its own, drawn as seen from here
             pictures = {look: _Part(self._fixed(index, CUBE_PICTURE, "%s_%s.png" % (look, name)))
                         for look in self._names}
-            across, up, near, floor, z = self._spot(index)
-            line = floor - up - near * self.edges[index]
-            if self._lines and z > EAR and line > 1.0:  # up high: a line to the floor, and a shadow there
-                foot = self._place(across, floor)
-                flat = 100.0 * near * self.ball / BALL
-                stem = _Part(self._image(*self._after(self._at["stem"], (100.0, max(0.2, 100.0 * line / STEM)), foot),
-                                         "white.png", colorDiffuse=CLEAR))
-                shadow = _Part(self._image(*self._after(self._at["shadow"], (flat, flat), foot), "shadow.png",
-                                           colorDiffuse=CLEAR))
+            below = None if self._always else self._below(index)  # always shown, it is there already (_stands())
+            if below:
+                (bar, line, *lit), (disc, light, *shade) = below
+                return _Set(token, pictures, _Part(self._image(*bar, line, colorDiffuse=CLEAR)),
+                            _Part(self._image(*disc, light, colorDiffuse=CLEAR)), self._absent, (lit, shade))
         return _Set(token, pictures, stem, shadow, self._absent)
 
-    def _stands(self, dark):
-        """{index: (stem, shadow)} of the speakers at ear height whose line to the floor is long enough: made
-        where they are drawn. Dark, a thin bar, STAND_WIDTH of its shadow's width; light, as the line below a
-        speaker up high (_set()), as thick and in its grey."""
-        picture = "stand.png" if dark else "white.png"
-        stem_colour = "0x" + (argb((1.0,), WHITE) if dark else argb((STEM_LIGHT,), GREY))
-        shadow_colour = "0x" + (argb((STAND_SHADOW,), (0, 0, 0)) if dark else argb((SHADOW_LIGHT,), GREY))
+    def _below(self, index):
+        """What is below a speaker, if its line to the floor is long enough: that line, and what is on the floor, each
+        as (where it is drawn, its picture, its opacity, its colour); None if it has none. Up high, a thin line
+        (« Repères ») and a light; at ear height, a stand (« Pieds des enceintes »): light, as such a line, or dark, a
+        thin bar, STAND_WIDTH of such a light's width; and its base."""
+        x, y, z = self.layout.places[index - MAX_OBJECTS]
+        _, up, near = self._spot(index)
+        kind = None if z > EAR else self._stood
+        across, floor = scene_module.stand_foot(x, y, kind) if kind else scene_module.foot(x, y, self._bases)
+        line = floor - up - near * self.edges[index]
+        if line <= 1.0 or not (kind in ("dark", "light") if kind else self._lines):
+            return None
+        dark = kind == "dark"
+        foot = self._place(across, floor)
+        flat = 100.0 * near * self.ball / BALL
+        thick = flat * STAND_WIDTH * self._at["shadow"][2] / self._at["stem"][2] if dark else 100.0
+        bar = self._after(self._at["stem"], (thick, max(0.2, 100.0 * line / STEM)), foot)
+        stem = (bar, "stand.png", 1.0, WHITE) if dark else (bar, "white.png", STEM_LIGHT, GREY)
+        name = self.layout.things[index - MAX_OBJECTS]
+        if kind:
+            left, top, wide, high = scene_module.base_box(x, y)
+            size = wide * self.scale, high * self.scale
+            box = self._after((self.x - size[0] / 2, self.y - size[1] / 2, *size), (100.0, 100.0), self._place(left + wide / 2, top + high / 2))
+            return stem, (box, "base_%s.png" % name, 1.0, scene_module.BASE_RIM[kind])
+        across, floor, _ = project(x, y, 0.0)
+        disc = self._after(self._at["shadow"], (flat, flat), self._place(across, floor))
+        return stem, (disc, scene_module.shadow_file(self._media, name), SHADOW_LIGHT, GREY)  # it ends where the floor does
+
+    def _stands(self):
+        """{index: (stem, shadow)} of what is below the speakers always shown (_below())."""
         stands = {}
         for index in range(MAX_OBJECTS, len(self.slots)):
-            if index in self._subs:
-                continue
-            across, up, near, floor, z = self._spot(index)
-            line = floor - up - near * self.edges[index]
-            if z > EAR or line <= 1.0:
-                continue
-            foot = self._place(across, floor)
-            flat = 100.0 * near * self.ball / BALL
-            thick = flat * STAND_WIDTH * self._at["shadow"][2] / self._at["stem"][2] if dark else 100.0
-            stem = self._image(*self._after(self._at["stem"], (thick, max(0.2, 100.0 * line / STEM)), foot),
-                               picture, colorDiffuse=stem_colour)
-            shadow = self._image(*self._after(self._at["shadow"], (flat, flat), foot), "shadow.png",
-                                 colorDiffuse=shadow_colour)
-            stands[index] = (stem, shadow)
+            below = None if index in self._subs else self._below(index)
+            if below:
+                stands[index] = tuple(
+                    self._last(lambda colour, box=box, file=file: self._image(*box, file, colorDiffuse=colour),
+                               argb((opacity,), tint), index) for box, file, opacity, tint in below)
         return stands
 
     def _first_calls(self):
@@ -512,6 +587,8 @@ class Overlay(Panel):
             return
         if self._to_park is None:
             self._parkable()
+        if self._lasting and self._lasting_seen != self._lasting_wanted():
+            self._show_lasting()
         if held != self._held or held and abs(now - self._still) > 0.05:
             self._held, self._still = held, now
             self.restart(sought=False)
@@ -818,12 +895,13 @@ class Overlay(Panel):
         else:
             # Its colour at the end of the light's way, and the way a little longer than that.
             then = min(points, key=lambda point: abs(point[0] - lasts))
-            tints = rgb(points[0][1][2]), rgb(then[1][2])
+            peak = scene.peak  # an object at the ceiling has its colour, however high that is shown
+            tints = rgb(points[0][1][2] / peak), rgb(then[1][2] / peak)
             points = [point for point in points if point[0] <= lasts + self._extra + 1e-6]
             # Its next way may come late: on that longer way, its colour keeps up with its height, and changes
             # at once where it is put elsewhere at once. Else it would keep the one it had. Where that cannot
             # be done, the way stops before it is put elsewhere.
-            on = [(mark, rgb(place[2])) for mark, place in points if mark >= min(then[0], points[-1][0])]
+            on = [(mark, rgb(place[2] / peak)) for mark, place in points if mark >= min(then[0], points[-1][0])]
             turns = _keep([mark for mark, _ in on], [colour for _, colour in on], 255 * LEVEL_OFF * self._loose)
             changes = [(on[a][0], on[b][0], on[b][1]) for a, b in zip(turns, turns[1:])]
             tints, recolour, done = _recolour(tints, changes, LEVEL_OFF * self._loose)
@@ -837,10 +915,11 @@ class Overlay(Panel):
             same = [(opacity * stir * (light[0] > 0.0),) for light, stir in zip(lights, stirs)]
             return _fades(same, *_legs(same)[:2], tints) + recolour
 
-        def there(opacity):
-            """What keeps its own colours (a subwoofer's box): seen whenever it is lit, else not."""
+        def there(opacity, tint=WHITE):
+            """What keeps its own colours (a subwoofer's box, what is below a speaker): seen whenever that is
+            lit, else not."""
             same = [(opacity * (light[0] > 0.0),) for light in lights]
-            return _fades(same, *_legs(same)[:2], (WHITE, WHITE))
+            return _fades(same, *_legs(same)[:2], (tint, tint))
 
         fades = UNSEEN if unseen else _fades(lights, legs, whole, tints) + recolour
         stirs = [1.0] * len(lights)
@@ -851,16 +930,19 @@ class Overlay(Panel):
                 boxed = there(1.0)
             raised = spare.lined and not unseen
             if raised:
-                stem, shadow = lit(STEM_LIGHT), lit(SHADOW_LIGHT)
+                stem, shadow = (there(*each) for each in spare.below)
             spare.speed, spare.moving, spare.until = 0.0, False, when + lasts
         else:
             raised = False
-            ball, foot, sizes, heights, line_px = [], [], [], [], self._px(STEM) / 100.0
+            ball, foot, below, sizes, heights, line_px = [], [], [], [], [], self._px(STEM) / 100.0
             for mark, (x, y, z) in points:
                 across, up, near = project(*lifted(x, y, z, self.cube))
-                _, floor, _ = project(x, y, 0.0)
                 ball.append(self._place(across, up))
-                foot.append(self._place(across, floor)[1])
+                line_x, floor, _ = project(x, y, 0.0)
+                below.append(self._place(across, floor)[1])
+                if abs(x) > scene_module.BESIDE or abs(y) > scene_module.BESIDE:
+                    line_x, floor = scene_module.foot(x, y, self._bases)
+                foot.append(self._place(line_x, floor))
                 sizes.append(100.0 * near * self.ball / BALL)
                 line = floor - up - near * self.edges[index]
                 # In the high room what is at ear height is up in the air too: each has its line.
@@ -869,7 +951,7 @@ class Overlay(Panel):
             times = [mark for mark, _ in points]
             forced = [k for k, mark in enumerate(times) if any(abs(mark - jump) < 1e-6 or abs(mark - jump + 0.001) < 1e-6
                                                                 for jump in jumps)]
-            moves = [(x, y, low) for (x, y), low in zip(ball, foot)]
+            moves = [(x, y, low) for (x, y), low in zip(ball, below)]
             tolerance = TOLERANCE * self._loose
             kept = _keep(times, moves, tolerance, forced)
             px = self._ball_px / 100.0
@@ -890,9 +972,9 @@ class Overlay(Panel):
                 raised = any(stirs)
             stem = shadow = None
             if raised and not unseen:
-                way = self._slides([(times[k], ball[k][0], foot[k]) for k in kept])
+                way = self._slides([(times[k], ball[k][0], below[k]) for k in kept])
                 tall = _keep(times, [(height * line_px,) for height in heights], tolerance, forced)
-                stem = way + lit(STEM_LIGHT) + self._zooms([(times[k], 100.0, heights[k]) for k in tall])
+                stem = self._slides([(times[k], *foot[k]) for k in kept]) + lit(STEM_LIGHT) + self._zooms([(times[k], 100.0, heights[k]) for k in tall])
                 shadow = way + lit(SHADOW_LIGHT) + self._zooms([(times[k], sizes[k], sizes[k]) for k in grown])
         for name, part in spare.pictures.items():
             part.next = picture if name in ("ball", "driver", "edges", *self._names) else boxed if name == "box" else UNSEEN

@@ -23,16 +23,26 @@ call, and are added a few at a time: Kodi's picture freezes while it adds them.
 The room is in a corner of the screen, in a window of its own, or fills the screen: then the film's
 title and time are at the top right and the equalizer, if wanted, at the bottom left. Only fonts that every skin has are used (font10, font12, font13),
 and every picture is the add-on's own: it looks the same whatever the skin.
+
+Or it is a module of one of one's own views (views.py): in a box anywhere over the video, on a ground of its own, with its name.
 """
 
 import os
+import shutil
+import tempfile
 import threading
 import time
 
 import xbmcgui
 
+import dome
+import ending
+import letters
 from meters import Meters, box
-from scene import MAX_OBJECTS, PANEL_H, PANEL_W, SEATS, logo_width, project, rgb, room_file
+from scene import (
+    INSIDE_GAP, INSIDE_HIGH, INSIDE_WIDE, MARGIN, MAX_OBJECTS, PANEL_H, PANEL_W, SEATS, STANDARD, Layout, edge_of, logo_heart, logo_width,
+    logo_words, project, rgb, room_file, surface,
+)
 
 FULLSCREEN_VIDEO = 12005
 HOME = 10000
@@ -49,9 +59,9 @@ LOADING_SIZE, LOADING_UP = 188, 40  # panel pixels: the logo's square, and how f
 LOADING_FADE = 0.3  # seconds the logo takes to go, and what is shown to come
 LOADING_MOST = 3.0  # seconds from the opening after which the scene is shown, all made or not
 LOADING_SEEN = "!%s + !String.Contains(Window(Home).Property(%s),parked)" % (REVEALED, PARKED)
+OTHER = ".b"  # after those names, for one that takes the place of another that is still there (View.after): the one after it has them as they are
 LOADING_TURN = ("conditional", "effect=rotate end=-360 center=auto time=2000 loop=true condition=true")
 LOADING_GOES = ("hidden", "effect=fade start=100 end=0 time=%d" % round(1000 * LOADING_FADE))
-MARGIN = 40
 WHITE = (255, 255, 255)
 CLEAR = "0x00FFFFFF"  # the colour of a control not seen: any call before it is added waits for Kodi
 
@@ -65,6 +75,11 @@ LOGO = (22, 10, 128, 54)  # the widest logo's box; each is as wide as what it sh
 LOGO_LINE = 32  # how far down in it the format's name stands; the words stand on the same line
 WORDS_AT, WORDS_GAP = 22, 18  # the words alone, or that far after the logo's right edge
 WORDS_AFTER_LOGO = LOGO[0] + LOGO[2] + WORDS_GAP  # after the widest
+# Or on the picture surface of the front wall (« Logo »: « Sur l'image »), behind the speakers and the objects: the
+# two together in its middle, turned as it is (scene.surface(), scene.SEEN).
+LETTERS = {".": 8.5, " ": 8.0, **dict.fromkeys("0123456789", 18.5)}  # 1080p pixels each takes in font13, about...
+LETTER = 16.5  # ... and any other
+CAPITAL, LARGEST = 21.0, 1.6  # how high its digits are; the most they are made larger, to go with a logo
 LEFT, RIGHT, CENTER_X, CENTER_Y = 0, 1, 2, 4  # Kodi's XBFONT_*: the words' middle is known, whatever the font
 STAND = 11  # how far below it they stand, as measured on a TV, in 1080p pixels whatever the panel's size
 CHAR = 16.5  # 1080p pixels a letter of font13 takes, about, in most skins: to cut a long title in time
@@ -73,6 +88,11 @@ CHAR = 16.5  # 1080p pixels a letter of font13 takes, about, in most skins: to c
 FULL_SCALE = 2.56
 FULL_AT = (147, -100)  # the panel's corner then
 FULL_TITLE = (40, 30)  # where the title is: as a window's at size 100 would have it there
+
+# A module of one's own views, in pixels of a video 1920 x 1080, as the web page has it (shell.css): the line around it, what
+# stays free around the room in it, and how opaque its ground is at least.
+FRAME, FRAME_CLEAR, GROUND_LEAST = (52, 57, 68), 10, 0.9
+MODULE = (14, 16, 20)  # its ground, unless it is black
 
 # The equalizer beside a window, in 1080p pixels at size 100: stacked with it, as wide...
 EQ_H, EQ_GAP, EQ_TOP, EQ_BELOW, EQ_LEFT, EQ_RIGHT = 240, 20, 24, 46, 12, 18
@@ -171,10 +191,9 @@ class _Doorstop(threading.Thread):
             self.fault = "%s: %s" % (type(err).__name__, err)
 
     def stop(self):
+        """Its last call may still be under way: see ending.over()."""
         self.stopped = True
         self.wanted.set()
-        if self.is_alive() and self is not threading.current_thread():
-            self.join(0.5)
 
 
 class _Sender(threading.Thread):
@@ -203,11 +222,10 @@ class _Sender(threading.Thread):
             self.fault = "%s: %s" % (type(err).__name__, err)
 
     def stop(self):
+        """Its last call may still be under way: see ending.over()."""
         self.stopped = True
         with self.panel._work:
             self.panel._work.notify_all()
-        if self.is_alive() and self is not threading.current_thread():
-            self.join(0.5)
 
 
 class _Helpers:
@@ -291,28 +309,87 @@ class _Helpers:
         self.next = now + (self.SECOND if self.tried < 2 else self.EVERY)
         self.steady = [0, 0]
 
+
+def pixels(place, skin):
+    """A box told at 1080 lines (left, top, width, height), in whole pixels of the skin."""
+    left, top, right, foot = (int(round(each * skin)) for each in (place[0], place[1], place[0] + place[2], place[1] + place[3]))
+    return left, top, right - left, foot - top
+
+
+def fitted(place, name, how):
+    """(scale, left, top) of the room in a module, at 1080 lines: as large as its box lets it be, in the middle of it below its name,
+    `name` wide, or of all of it where it stays beside that. Nothing that moves in it is ever cut either."""
+    import stage
+
+    left, top, wide, high = place
+    (first, up, last, down), (least_x, least_y, most_x, most_y) = stage.reach(how)
+
+    def below(above):
+        tall = high - above - FRAME_CLEAR
+        x, y, middle_x, middle_y = wide / 2.0, above + tall / 2.0, (first + last) / 2.0, (up + down) / 2.0
+        k = min((wide - 2 * FRAME_CLEAR) / (last - first), tall / (down - up),
+                (x - 4) / (middle_x - least_x), (x - 4) / (most_x - middle_x), (y - 4) / (middle_y - least_y), (high - y - 4) / (most_y - middle_y))
+        return k, left + x - k * middle_x, top + y - k * middle_y
+
+    scale, x, y = below(FRAME_CLEAR)
+    if name and x + scale * first < left + name + FRAME_CLEAR:
+        scale, x, y = below(letters.NAME_HIGH)
+    return scale, x, y
+
+
+def sign_in(place, scale, x, y):
+    """(left, top, size) at 1080 lines of the loading sign in a module, its middle wanted there: all of it below the module's name."""
+    left, top, wide, high = place
+    size = min(LOADING_SIZE * scale, 0.6 * min(wide, high - letters.NAME_HIGH))
+    least, most = (left + FRAME_CLEAR, top + letters.NAME_HIGH), (left + wide - FRAME_CLEAR - size, top + high - FRAME_CLEAR - size)
+    return (*(min(max(at - size / 2.0, first), last) for at, first, last in zip((x, y), least, most)), size)
+
+
 class View:
     """How the settings want the room: where, how big, and what goes with it.
 
     `meters` is None, or {"names", "notches", "peaks", "black", "size"} when the equalizer is shown.
+
+    In one of one's own views it is a module, with a `box` in place of a corner and a size: (left, top, width, height) in pixels of
+    a video 1920 x 1080. `beside`: the other modules of the sound there, [(kind, box)], "meters" or "objects" (boards.py). `words`:
+    their names and what they say (boards.words_of()); `ground`: how opaque the ground of them all is, by default as `opacity`, but no
+    less than GROUND_LEAST; `black`: whether it is black (« Fond noir »); `notches`, `peaks`: of the levels; `crowded`: whether windows of
+    the picture's analysis go on beside them all, for which Kodi needs time too; `edged`: whether each has a line around it.
     """
 
     def __init__(self, corner="bottomright", size=100, opacity=0.9, seat=1.0, seat_kind="armchair",
-                 rounded=True, clock=False, black_room=False, meters=None, layout=None, screen=1.0, room=0.0):
+                 rounded=True, clock=False, black_room=False, meters=None, layout=None, screen=1.0, room=0.0, grid=1.0,
+                 edge=False, inside=False, dome=None, headphones=True, box=None, beside=(), words=None, ground=None, black=True,
+                 notches=True, peaks=True, crowded=False, edged=True, after=None):
         self.corner, self.size, self.opacity, self.seat, self.seat_kind = corner, size, opacity, seat, seat_kind
         self.screen = screen  # how opaque the picture surface on the front wall is, 0 when hidden
         self.room = room  # how opaque the room itself is (« Opacité de la pièce »): at 1, no film through it
+        self.grid = grid  # how opaque its lines are (« Opacité du quadrillage »)
+        self.edge = edge  # its outer line, not the window's, is MARGIN from the picture's side (« Contre le bord »): edge_of()
+        self.inside = inside  # the logo and the channels on the picture surface, not at the top (« Sur l'image »)
+        self.dome = dome  # in place of the room, the binaural view: one of dome.VIEWS (« Angle de vue »)
+        self.headphones = headphones  # whether its listener has them (« Casque »)
         self.rounded, self.clock, self.black_room = rounded, clock, black_room
         self.meters, self.layout = meters, layout
+        self.box, self.beside, self.words, self.black, self.notches, self.peaks = box, tuple(beside), words or {}, black, notches, peaks
+        self.ground = max(opacity, GROUND_LEAST) if ground is None else ground
+        self.crowded, self.edged = crowded, edged
+        self.after = after  # the room this one takes the place of, there until this one has its first picture: no loading sign (stageoverlay.py)
 
     @property
     def full(self):
-        return self.corner == "full"
+        return self.corner == "full" and not self.box
 
 
 class Panel:
-    def __init__(self, media_dir, view):
+    called = "scene"  # which of View.words is its name as a module
+
+    def __init__(self, media_dir, view, how=None, room=True):
+        """`how`: what is in the room, as stage.of() takes it, for it to be as large as its box lets it be; `room`: whether there is one
+        at all, or only what is beside it (View.beside)."""
         self.view = view
+        self.side = 1 - view.after.side if view.after else 0  # whether its marks are the other ones (OTHER)
+        self._marks = [name + OTHER * self.side for name in (SHOWN, PARKED)]
         self._media = media_dir
         self._full_media = None
         full = os.path.join(media_dir, "full")
@@ -337,6 +414,7 @@ class Panel:
         self._queue = []  # Jobs
         self.controls, self._parts = [], []
         self._files = {}  # id of a control -> the picture it shows, see _image()
+        self._grounds, self._own = [], None  # the modules': (control, its picture), and the folder those are in
         self._added = False
         self._added_at = None
         self._door_at = 0.0  # when the last frame's opening began, about
@@ -359,35 +437,58 @@ class Panel:
         self.screen_h = screen_h = self.window.getHeight() or 1080
         # Skins lay their windows out at 1080 or 720 lines.
         self.skin = skin = screen_h / 1080.0
+        if not room:
+            self._bare()
+            return
         margin = int(MARGIN * skin)
-        if view.full:
+        if view.box:
+            if how is None:  # as much as there may be: overlay.py's
+                how = {"layout": view.layout or Layout(STANDARD), "cubes": "glass", "lines": True, "object_lines": "all", "wave": True, "stands": "dark",
+                       "always": True, "seat": (view.seat_kind, view.seat)}
+            name = view.words.get(self.called, "")
+            scale, left, top = fitted(view.box, letters.name_wide(media_dir, name) if name else 0.0, how)
+            self.scale, self.left, self.top = scale * skin, int(round(left * skin)), int(round(top * skin))
+        elif view.full:
             self.scale = FULL_SCALE * skin
             self.left = int(round(FULL_AT[0] * skin))
             self.top = int(round(FULL_AT[1] * skin))
         else:
             self.scale = skin * view.size / 100.0
         width, height = self._px(PANEL_W), self._px(PANEL_H)
-        if not view.full:
-            self.left = margin if "left" in view.corner else screen_w - width - margin
+        blank = cut = 0
+        if not view.full and not view.box:
+            if view.edge:
+                blank, cut = edge_of(view.corner, self.scale, skin, dome.Camera(view.dome).sides() if view.dome else None)
+            self.left = margin - blank if "left" in view.corner else screen_w - width - margin + blank
             self.top = margin if "top" in view.corner else screen_h - height - margin
         self.width, self.height = width, height
         self.x, self.y = self.left + width // 2, self.top + height // 2
+        # Its background, up to a little beyond the room there; and where the header starts: never past the margin.
+        ground = (self.left + cut if "left" in view.corner else self.left, self.top, width - cut, height)
+        self._head = self.left + blank if "left" in view.corner else self.left
 
-        self.room = self._image(self.left, self.top, width, height, "studio.png")
+        grid = {} if view.grid >= 1.0 else {"colorDiffuse": "0x" + argb((view.grid,), WHITE)}
+        self.room = self._image(self.left, self.top, width, height,
+                                "dome_back_%s.png" % view.dome if view.dome else "studio.png", **grid)
+        self.front = None  # what is before all that moves: the binaural view's glass
+        if view.dome:
+            self.front = self._image(self.left, self.top, width, height, "dome_front_%s.png" % view.dome)
         self.screen = None  # the picture surface, over the front wall
         if view.screen > 0.0:
             self.screen = self._image(self.left, self.top, width, height, "screen.png",
                                       colorDiffuse="0x" + argb((view.screen,), WHITE))
         # How much of the film is seen through the window; what is in it stays as it is.
         opacity = view.opacity
-        if view.full:
+        if view.box:
+            self.back, opacity = self._module(view.box, name), 1.0
+        elif view.full:
             tint, opacity = ((0, 0, 0), 1.0) if view.black_room else (BACK, opacity)
             self.back = [self._image(0, 0, screen_w, screen_h, "white.png", colorDiffuse="0x" + argb((opacity,), tint))]
         elif view.rounded:
-            self.back = [self._image(self.left, self.top, width, height, "panel.png",
+            self.back = [self._image(*ground, "panel.png",
                                      colorDiffuse="0x" + argb((opacity,), BACK))]
         else:
-            self.back = [self._image(self.left, self.top, width, height, "white.png",
+            self.back = [self._image(*ground, "white.png",
                                      colorDiffuse="0x" + argb((opacity,), BACK))]
         self.back *= opacity > 0.0
         # All the room covers, up to its outer lines, in the background's colour: the film is not seen
@@ -397,17 +498,22 @@ class Panel:
             self.fill = self._image(self.left, self.top, width, height, "studio_fill.png",
                                     colorDiffuse="0x" + argb((min(1.0, view.room),), BACK))
         # The seat and the head of who is in it, as one: an armchair, a sofa or a radar on the floor.
-        self.seat = None
-        if view.seat_kind in SEATS and view.seat > 0.0:
-            x, y, wide, high = map(self._px, SEATS[view.seat_kind])
-            self.seat = self._image(self.left + x, self.top + y, wide, high, "seat_%s.png" % view.seat_kind,
+        self.seat, place, name = None, SEATS.get(view.seat_kind), "seat_%s.png" % view.seat_kind
+        if view.dome:  # the listener, until there is a picture with them in it
+            place, name = dome.HEADS[view.dome], "dome_%s_%s.png" % ("listener" if view.headphones else "barelistener", view.dome)
+        if place and view.seat > 0.0:
+            x, y, wide, high = map(self._px, place)
+            self.seat = self._image(self.left + x, self.top + y, wide, high, name,
                                     colorDiffuse="0x" + argb((view.seat,), WHITE))
         # The loading sign, over the room's middle: the eye, then its ring.
         self.loading = []
-        if all(os.path.exists(self._file(name)) for name in LOADING_FILES):
-            across, up, _ = project(0.0, 0.0, 0.5)
+        if not view.after and all(os.path.exists(self._file(name)) for name in LOADING_FILES):
+            across, up = dome.LOADING if view.dome else project(0.0, 0.0, 0.5)[:2]
             half = LOADING_SIZE / 2.0
             x, y, size = self._px(across - half), self._px(up - LOADING_UP - half), self._px(LOADING_SIZE)
+            if view.box:
+                x, y, size = (int(round(each * skin)) for each in sign_in(view.box, scale, left + across * scale, top + (up - LOADING_UP) * scale))
+                x, y = x - self.left, y - self.top
             self.loading = [self._image(self.left + x, self.top + y, size, size, name) for name in LOADING_FILES]
         self._home = xbmcgui.Window(HOME)
         self._revealed_at = None  # when the scene was shown, see _reveal()
@@ -415,15 +521,44 @@ class Panel:
         self._header(view)
         self.meters = self._meters(view)
 
+    def _bare(self):
+        """There is no room."""
+        self.scale, self.left, self.top, self.width, self.height = self.skin, 0, 0, 0, 0
+        self.room = self.front = self.screen = self.fill = self.seat = self.meters = None
+        self.back, self.loading = [], []
+        self._home = xbmcgui.Window(HOME)
+        self._revealed_at, self._revealed_why = None, ""
+        self._no_header()
+
+    def _no_header(self):
+        self.logo = self.title = self.clock = self._inside = None
+        self.titled = ("", "")
+
+    def _module(self, place, name, small=""):
+        """The controls of what a module stands on (letters.ground()), with its name and what is beside that."""
+        view, made = self.view, []
+        self._own = self._own or tempfile.mkdtemp(prefix="spatialvision-")
+        for data, (x, y, wide, high) in letters.ground(self._media, place[2], place[3], name, small, (0, 0, 0) if view.black else MODULE,
+                                                       view.ground, FRAME if view.edged else None, view.rounded):
+            path = os.path.join(self._own, "%d.png" % len(self._grounds))
+            with open(path, "wb") as file:
+                file.write(data)
+            made.append(xbmcgui.ControlImage(*pixels((place[0] + x, place[1] + y, wide, high), self.skin), ""))
+            self._grounds.append((made[-1], path))
+        return made
+
     def _header(self, view):
         """The logo, the words beside it, and the film's title and time."""
+        if view.box:
+            self._no_header()
+            return
         skin = self.skin
         if view.full:  # as a window's at size 100 would have them, in the screen's corner
             left, top, scale = FULL_TITLE[0] * skin, FULL_TITLE[1] * skin, skin
             right = self.screen_w - MARGIN * skin
             start = self.screen_w / 2.0
         else:
-            left, top, scale = self.left, self.top, self.scale
+            left, top, scale = self._head, self.top, self.scale
             right = self.left + self.width - WORDS_AT * scale
             start = self.left + self.width * 0.42  # after the logo and the number of objects
         px = lambda value: int(round(value * scale))  # noqa: E731
@@ -437,6 +572,7 @@ class Panel:
                 WORDS_AFTER_LOGO), high, "", alignment=CENTER_Y,
         )
         self.titled = ("", "")  # the logo and the words
+        self._inside = surface() if view.inside and not view.full else None  # on the picture surface: _put_inside()
         self.clock = None
         if view.clock:
             self._clock_width = int(right - start)
@@ -458,7 +594,7 @@ class Panel:
 
     def _meters(self, view):
         layout = view.layout
-        if not view.meters or not layout or not layout.meters():
+        if not view.meters or view.box or not layout or not layout.meters():
             return None
         skin, wanted = self.skin, view.meters
         if view.full:
@@ -501,18 +637,20 @@ class Panel:
                       opacity=opacity, radius=radius, bass=bass, skin=skin,
                       anchor="right" if not view.full and "right" in view.corner else "left")
 
-    def _add(self, under=(), over=()):
-        """What to put on the screen, with these below the seat and those above it. It is added a part
+    def _add(self, under=(), over=(), beside=()):
+        """What to put on the screen, with these below the seat and those above it, and `beside` over all. It is added a part
         at a time, see prepare(). What is not to be seen at first is made so (CLEAR, no words):
         any call before a control is added waits for Kodi, long."""
-        controls = [self._stop_control, *self.back] + [self.fill] * bool(self.fill) + [self.room]
+        controls = [self._stop_control, *self.back] + [self.fill] * bool(self.fill) + [self.room] * bool(self.room)
         controls += [self.screen] * bool(self.screen)
+        header = [self.logo, self.title] * bool(self.title)
+        controls += header * bool(self._inside)  # on the picture surface: behind all that is in the room
         controls += self.loading  # with the first: it is there while the rest is added
         controls += list(under) + [self.seat] * bool(self.seat)
-        controls += list(over)
+        controls += list(over) + [self.front] * bool(self.front)
         if self.meters:
             controls += self.meters.controls
-        controls += [self.logo, self.title] + [self.clock] * bool(self.clock)
+        controls += header * (not self._inside) + [self.clock] * bool(self.clock) + list(beside)
         self.controls = []  # those added so far
         # In parts: Kodi's picture stands still while it adds them, and loads the pictures not loaded yet.
         parts, part, seen, kb = [], [], set(), 0.0
@@ -553,6 +691,8 @@ class Panel:
         self._helpers.begin(self._added_at)
         # The ring turns, and the logo goes once the scene is shown: given once, Kodi does the rest. Before
         # any other call (LOADING, the first rank).
+        if self._grounds:  # not from Kodi's texture cache, which would keep them for good
+            self._later([(lambda path, control=control: control.setImage(path, False), path) for control, path in self._grounds], LOADING)
         if self.loading:
             eye, ring = self.loading
             self._later([(ring.setAnimations, [LOADING_TURN, LOADING_GOES]), (eye.setAnimations, [LOADING_GOES]),
@@ -567,7 +707,7 @@ class Panel:
 
     def _first_calls(self):
         """What is done once, before the first controls are added."""
-        self._home.clearProperty(SHOWN)  # nothing shown yet: the loading sign is
+        self._home.clearProperty(self._marks[0])  # nothing shown yet: the loading sign is
 
     def _reveal(self, tokens, why, since=None):
         """Show the scene: the loading sign goes and all that is in it comes, in one frame (one window
@@ -575,7 +715,7 @@ class Panel:
         self._revealed_at = time.monotonic()
         self._revealed_why += "%s%.2f s (%s)" % (", then " if self._revealed_why else "",
                                                  self._revealed_at - (self._opened if since is None else since), why)
-        self._home.setProperty(SHOWN, GO + tokens)
+        self._home.setProperty(self._marks[0], GO + tokens)
 
     def _image(self, x, y, wide, high, name, **how):
         """A ControlImage of one of the add-on's pictures; which file it shows is kept, to add it in time."""
@@ -594,10 +734,16 @@ class Panel:
 
     def set_title(self, logo, words):
         """`logo` is one of the logo_*.png, or "" for words only."""
-        if (logo, words) == self.titled:
+        if (logo, words) == self.titled or not self.title:
             return
         calls = []
-        if logo != self.titled[0]:
+        if self._inside:
+            path = logo and self._file("logo_%s.png" % logo)
+            calls += self._put_inside(logo_width(path, 1.0) if logo else 0.0, logo_heart(logo), logo_words(logo),
+                                      sum(LETTERS.get(each, LETTER) for each in words))
+            if logo != self.titled[0]:
+                calls.append((self._show_logo, path))
+        elif logo != self.titled[0]:
             path = logo and self._file("logo_%s.png" % logo)
             if logo:  # as wide as it is, the words right after it
                 wide = logo_width(path, LOGO[3])
@@ -608,6 +754,46 @@ class Panel:
             calls.append((self._show_logo, path))
         self.titled = (logo, words)
         self._later(calls + [(self.title.setLabel, words)])
+
+    def _put_inside(self, shape, heart, stands, letters):
+        """The calls that put the logo, so many times as wide as it is high and its middle that far down in it (0 to 1),
+        and the words, that many 1080p pixels wide in their font, together in the middle of the picture surface and
+        turned as it is. That font has one size: the words are made smaller, or larger, to stand on the line of the
+        logo's name and be as high as goes with it (`stands`: scene.logo_words())."""
+        across, up, long, degrees = self._inside
+        k = self.scale
+        high = INSIDE_HIGH * long
+        gap = INSIDE_GAP * long if shape and letters else 0.0
+        # The words' height, in the panel's pixels: as the logo's name, or alone as at the size of a window of 100 %
+        tall = stands[1] * high if shape else CAPITAL * min(1.0, long / 218.0)
+        fit = min(1.0, INSIDE_WIDE * long / max(1.0, shape * high + gap + letters * tall / CAPITAL))
+        high, gap, tall = high * fit, gap * fit, tall * fit
+        small = min(LARGEST if shape else 1.0, tall * k / (CAPITAL * self.skin))
+        words = letters * self.skin / k * small
+        wide = shape * high
+        x = across - (wide + gap + words) / 2.0
+        top = up - heart * high
+        # What they both stand on; the words alone are in the middle themselves
+        line = top + stands[0] * high if shape else up + STAND * self.skin * small / k
+        spot = lambda value, start: int(round(start + value * k))  # noqa: E731
+        centre = "%d,%d" % (spot(across, self.left), spot(up, self.top))
+        turned = [("conditional", "effect=rotate start=%.2f end=%.2f center=%s time=0 condition=true"
+                   % (-degrees, -degrees, centre))] if abs(degrees) > 0.05 else []
+        put = lambda control: lambda place: control.setPosition(*place)  # noqa: E731
+        calls = []
+        if shape:
+            calls += [(put(self.logo), (spot(x, self.left), spot(top, self.top))),
+                      (self.logo.setWidth, max(1, int(round(wide * k)))), (self.logo.setHeight, max(1, int(round(high * k)))),
+                      (self.logo.setAnimations, turned)]
+        if letters:
+            start, stand = spot(x + wide + gap, self.left), spot(line, self.top)
+            label = int(round(40 * self.skin))  # a line of font13 needs no more
+            zoomed = [("conditional", "effect=zoom start=%d end=%d center=%d,%d time=0 condition=true"
+                       % (round(100 * small), round(100 * small), start, stand))] * (abs(small - 1.0) > 0.005)
+            calls += [(put(self.title), (start, int(round(stand - STAND * self.skin - label / 2.0)))),
+                      (self.title.setHeight, label), (self.title.setWidth, int(1.6 * letters * self.skin) + 8),
+                      (self.title.setAnimations, turned + zoomed)]
+        return calls
 
     def _show_logo(self, path):
         # Not from Kodi's texture cache: it would keep the logo of an older version, of the same name.
@@ -896,16 +1082,19 @@ class Panel:
                     "".join(" (%s)" % "; ".join(self._helpers.tries[-3:]) for _ in self._helpers.tries[:1]),
                     self._given_up, "".join(", " + each for each in threads)))
 
-    def close(self):
+    def close(self, others=()):
+        """`others`: more threads that call its controls, told to end."""
         self._doorstop.stop()
         for sender in self._senders:
             sender.stop()
         if self.meters:
             self.meters.close()
         try:
-            if self.controls:
+            if ending.over([self._doorstop, *self._senders, *others]) and self.controls:  # else Kodi stands still: they are left there
                 self.window.removeControls(self.controls)
         except RuntimeError:
             pass  # the skin was reloaded and took them with it
         self.controls = []
-        self._home.clearProperty(SHOWN)
+        if self._own:
+            shutil.rmtree(self._own, ignore_errors=True)
+        self._home.clearProperty(self._marks[0])

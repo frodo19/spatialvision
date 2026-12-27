@@ -11,6 +11,7 @@ import re
 
 SYNC = 0x47
 TICKS = 90000.0  # of the stream's own clock, a second
+WRAP = 2**33 / TICKS  # seconds after which it starts from 0 again: 26.5 hours, but at any moment of a recording
 HEAD = 4 << 20  # bytes at the start in which all streams show up
 PER_CHUNK = 2048  # packets read at once
 BEFORE = 2048  # packets within which a piece of sound sent in several is whole
@@ -206,6 +207,8 @@ class _Units:
 
 
 class TsFile:
+    start = None  # the stream's own time that the film's is counted from
+
     def __init__(self, fileobj):
         self.f = fileobj
         self.f.seek(0)
@@ -287,7 +290,11 @@ class TsFile:
             if packet[1] & 0x40:
                 told = _pes(_payload(packet))
                 if told and told[0] is not None:
-                    yield at, told[0]
+                    yield at, self._right(told[0])
+
+    def _right(self, when):
+        """That time, counted on where the stream's clock started from 0 again."""
+        return when if self.start is None or when > self.start - WRAP / 2 else when + WRAP
 
     def _first_time(self, head):
         """(the stream's own time that Kodi 21 counts from, whether that is sure from this much).
@@ -389,6 +396,7 @@ class TsFile:
                     told = _pes(sound)
                     if told:
                         when, part, at = told
+                        when = when if when is None else self._right(when)
                         part_wanted = (part == CORE) == track.core or part is None and not track.core
                         sound, begun = sound[at:], True
                 if begun and part_wanted:

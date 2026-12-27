@@ -23,6 +23,7 @@ APPEARS = ("visible", "effect=fade start=0 end=100 time=%d" % round(1000 * LOADI
 
 class HeatOverlay(Panel):
     bass, cubes, alone = False, None, False  # nothing of the kind
+    called = "heat"
 
     def __init__(self, media_dir, view, look, colours, log, room=None):
         super().__init__(media_dir, view)

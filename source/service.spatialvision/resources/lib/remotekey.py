@@ -1,9 +1,11 @@
-"""The remote key that shows or hides the room during a film.
+"""The remote key that shows or hides the room during a film, or its menu. Another, for the picture's analysis, is known where one was
+written: it is not chosen here.
 
 Kept in Kodi's own folder for keys, in the file where tools that edit keys have theirs, userdata/keymaps/gen.xml:
 <keymap><fullscreenvideo><keyboard><key id="61616" mod="longpress">runaddon(service.spatialvision)</key>
 So each sees and changes what the other did, and a tool that moves any other file of that folder
-aside leaves it in place. Nothing else in the file is touched.
+aside leaves it in place. Nothing else in the file is touched. A file of our own comes beside it only while a video is
+in front (Above).
 
 Kodi finds a key by its number alone, whatever the section: a key of the box's remote (61440 and up,
 seen as a keyboard's) or of a TV's remote through HDMI-CEC (1 to 255) both work under <keyboard>.
@@ -18,7 +20,15 @@ import xml.etree.ElementTree as ET
 ACTION = "runaddon(service.spatialvision)"
 OURS = (ACTION, "runscript(service.spatialvision)", "runaddon(\"service.spatialvision\")",
         "runscript(\"service.spatialvision\")")
+# What each key does, as this file writes it, and as it may be written. The first is the room's.
+ROOM, PICTURE = "room", "picture"
+DOES = {ROOM: (ACTION, OURS),
+        PICTURE: ("runscript(service.spatialvision,picture)",
+                  ("runscript(service.spatialvision,picture)", "runscript(\"service.spatialvision\",picture)"))}
+# The words of the first: its title, what it will do, only with a short press, done with a long press, with a short one.
+SAID = 32061, 32068, 32073, 32075, 32076
 WINDOW = "fullscreenvideo"
+LEAVE = "NotifyAll(service.spatialvision,leave)"  # what those that go back do while one of our views is to be left first
 LONG = 0x01000000
 KEYBOARD = 0xF000  # from here on, keys seen as a keyboard's: those may be pressed long
 
@@ -48,8 +58,8 @@ def can_hold(code):
     return (code & ~LONG) >= KEYBOARD
 
 
-def _ours(text):
-    return "".join((text or "").split()).lower() in OURS
+def _ours(text, which=ROOM):
+    return "".join((text or "").split()).lower() in DOES[which][1]
 
 
 def _code(section, key):
@@ -78,7 +88,7 @@ def parse(text):
     return ET.ElementTree(root)
 
 
-def current(tree):
+def current(tree, which=ROOM):
     """(code, long press) of our key during a film, or None."""
     for window in tree.getroot():
         if not isinstance(window.tag, str) or window.tag.lower() != WINDOW:
@@ -87,12 +97,12 @@ def current(tree):
             if not isinstance(section.tag, str):
                 continue
             for key in section:
-                if isinstance(key.tag, str) and _ours(key.text):
+                if isinstance(key.tag, str) and _ours(key.text, which):
                     return _code(section, key), _held(key)
     return None
 
 
-def taken(trees, code, held):
+def taken(trees, code, held, which=ROOM):
     """What the key already does during a film in these files, not counting ours: a text or None."""
     code &= ~LONG
     for tree in trees:
@@ -103,14 +113,14 @@ def taken(trees, code, held):
                 if not isinstance(section.tag, str) or section.tag.lower() not in ("keyboard", "remote"):
                     continue
                 for key in section:
-                    if not isinstance(key.tag, str) or _ours(key.text):
+                    if not isinstance(key.tag, str) or _ours(key.text, which):
                         continue
                     if _code(section, key) == code and _held(key) == held and (key.text or "").strip():
                         return key.text.strip()
     return None
 
 
-def forget(tree):
+def forget(tree, which=ROOM):
     """Takes our key away, and what that leaves empty. True when there was one."""
     root, gone = tree.getroot(), False
     for window in list(root):
@@ -119,7 +129,7 @@ def forget(tree):
         for section in list(window):
             if not isinstance(section.tag, str):
                 continue
-            mine = [key for key in section if isinstance(key.tag, str) and _ours(key.text)]
+            mine = [key for key in section if isinstance(key.tag, str) and _ours(key.text, which)]
             for key in mine:
                 section.remove(key)
             if mine:
@@ -131,9 +141,9 @@ def forget(tree):
     return gone
 
 
-def choose(tree, code, held):
+def choose(tree, code, held, which=ROOM):
     """Our key becomes this one, pressed long or not, in place of what it did in a film in this file."""
-    forget(tree)
+    forget(tree, which)
     root = tree.getroot()
     plain = code & ~LONG
     for window in root:
@@ -154,7 +164,46 @@ def choose(tree, code, held):
     key = ET.SubElement(section, "key", {"id": str(code & ~LONG & 0xFFFFFF)})
     if held:
         key.set("mod", "longpress")
-    key.text = ACTION
+    key.text = DOES[which][0]
+
+
+def over(trees, windows):
+    """Our keys of a film in these files, as they are written there, for these windows too (their numbers): a tree, None if
+    there are none."""
+    mine = [(section.tag, key) for tree in trees for window in tree.getroot() if isinstance(window.tag, str) and window.tag.lower() == WINDOW
+            for section in window if isinstance(section.tag, str)
+            for key in section if isinstance(key.tag, str) and any(_ours(key.text, which) for which in DOES)]
+    if not mine:
+        return None
+    root = ET.Element("keymap")
+    for number in sorted(windows):
+        window = ET.SubElement(root, "window%d" % number)
+        for tag, key in mine:
+            own = ET.SubElement(ET.SubElement(window, tag), key.tag, dict(key.attrib))
+            own.text = key.text
+    return ET.ElementTree(root)
+
+
+def going_back(trees):
+    """The keys that go back everywhere, or in a film, in these files: [(their section's name, the key)]. Not those held down for that."""
+    return [(section.tag, key) for tree in trees for window in tree.getroot() if isinstance(window.tag, str) and window.tag.lower() in ("global", WINDOW)
+            for section in window if isinstance(section.tag, str) and section.tag.lower() in ("keyboard", "remote")
+            for key in section if isinstance(key.tag, str) and (key.text or "").strip().lower() == "back" and not _held(key)]
+
+
+def leaving(tree, keys):
+    """The same tree, or a new one, with those keys of a film telling our service instead; those of a keyboard held down too: as Kodi
+    has them, that stops the video."""
+    tree = tree or ET.ElementTree(ET.Element("keymap"))
+    window = ET.SubElement(tree.getroot(), WINDOW)
+    there = {(section, key.tag.lower(), *sorted(key.attrib.items())): key for section, key in keys}
+    for (section, *_), key in there.items():
+        short = ET.SubElement(ET.SubElement(window, section), key.tag, dict(key.attrib))
+        short.text = LEAVE
+        if section.lower() == "keyboard":
+            held = ET.SubElement(window[-1], key.tag, dict(key.attrib, mod=",".join(filter(None, (key.get("mod"), "longpress")))))
+            held.text = LEAVE
+    return tree
 
 
 def text(tree):
@@ -200,6 +249,101 @@ def _save(path, tree):
     with open(path + ".tmp", "w", encoding="utf-8") as file:
         file.write(text(tree))
     os.replace(path + ".tmp", path)
+
+
+class Above:
+    """What our file of keys has while a video is in front, taken away as the video ends or is left.
+
+    An add-on's window may be over the video: that of a player with a bar of its own, there as long as the video, or our own
+    menu. Kodi then looks for a key in that window's part of its keymaps, not in the film's, and does what the key does everywhere
+    if it has nothing there: our menu open, one that goes back in the film did that. Which window it will be is not known before:
+    our keys are given to all that add-ons may have, by their numbers.
+
+    And while one of our views that are to be left first is over it (look()'s `leaves`), the keys that go back tell our service,
+    whatever they do to the film else."""
+
+    FILE = "spatialvision.xml"
+    OTHERS = range(13000, 13100)  # the windows of add-ons (Kodi's WINDOW_PYTHON_START)
+    SOON, LATER = 0.5, 5.0  # seconds between two looks at whether the video is in front: before, and after
+    HELD = 0.7  # seconds after such a key before it does what it did again: held down, it comes again and again, the second time after half a second
+
+    def __init__(self, folder, log, system=None):
+        """`system`: the folder of Kodi's own keymaps."""
+        self._folder, self._log, self._system = folder, log, system
+        self._path = os.path.join(folder, self.FILE)
+        self._made, self._next = None, 0.0  # what the file was made for: the keymaps there were, as another key may be chosen meanwhile, and `leaves`
+        self._leaves, self._until = False, 0.0  # as last looked at; until when they stay ours
+        self._known = None  # Kodi's own keys that go back
+        if os.path.exists(self._path):  # Kodi did not end well
+            self._take_away()
+
+    def pressed(self, now):
+        """One of those that go back was."""
+        self._until = now + self.HELD
+
+    def look(self, playing, now, leaves=False):
+        """At each turn of the service. `playing`: whether a video is; `now`: time.monotonic(); `leaves`: whether what is over the
+        video goes away first with the key that goes back."""
+        if not playing:
+            self.clear()
+            return
+        leaves = leaves or now < self._until
+        if now < self._next and leaves == self._leaves:
+            return
+        import xbmc
+
+        front = bool(xbmc.getCondVisibility("Window.IsVisible(fullscreenvideo)"))
+        self._leaves, self._next = leaves, now + (self.LATER if front else self.SOON)
+        wants = (self._keymaps(), leaves) if front else None
+        if wants == self._made:
+            return
+        keymaps = _others([self._folder], self._path) if front else []
+        tree = over(keymaps, self.OTHERS)
+        if front and leaves:
+            if self._known is None:
+                self._known = going_back(_others([self._system], self._path) if self._system else [])
+            tree = leaving(tree, self._known + going_back(keymaps))
+        self._made = wants
+        if not tree:
+            if os.path.exists(self._path):
+                self._take_away()
+            return
+        try:
+            with open(self._path + ".tmp", "w", encoding="utf-8") as out:
+                out.write(text(tree))
+            os.replace(self._path + ".tmp", self._path)
+        except OSError as err:
+            self._log("the keys only do over the video what they do without a window or a view there: %s" % err)
+            return
+        xbmc.executebuiltin("Action(reloadkeymaps)")
+
+    def _keymaps(self):
+        """Which there are but ours, and since when."""
+        found = []
+        try:
+            with os.scandir(self._folder) as files:
+                for file in files:
+                    if file.name.endswith(".xml") and file.name != self.FILE:
+                        found.append((file.name, file.stat().st_mtime_ns))
+        except OSError:
+            pass
+        return sorted(found)
+
+    def clear(self):
+        """The video is over, or left, or the service is."""
+        if self._made and os.path.exists(self._path):
+            self._take_away()
+        self._made, self._next, self._until = None, 0.0, 0.0
+
+    def _take_away(self):
+        import xbmc
+
+        try:
+            os.remove(self._path)
+        except OSError as err:
+            self._log("the keys given to what is over the video stay there: %s" % err)
+            return
+        xbmc.executebuiltin("Action(reloadkeymaps)")
 
 
 class _Listen:
@@ -255,10 +399,11 @@ def run(addon):
     import xbmcgui
     import xbmcvfs
 
+    import skinfile
     import words as said  # the add-on's language (the setting « Language »)
 
     words = said.sayer(addon)
-    title = words(32061)
+    title, will_do, only_short, done_long, done_short = (words(number) for number in SAID)
     dialog = xbmcgui.Dialog()
     path = os.path.join(xbmcvfs.translatePath("special://userdata/keymaps/"), "gen.xml")
     try:
@@ -280,7 +425,10 @@ def run(addon):
             return
     background = os.path.join(addon.getAddonInfo("path"), "resources", "media", "dim.png")
     while True:
-        code = _Listen(xbmcgui, background, (words(32067), words(32068))).wait(xbmc.Monitor())
+        listen = _Listen(xbmcgui, background, (words(32067), will_do))
+        code = listen.wait(xbmc.Monitor())
+        skinfile.keep(listen.window)  # freed at the script's end
+        del listen
         if code == "back":
             return
         if code != "none" and usable(code):
@@ -294,7 +442,7 @@ def run(addon):
             return
         held = picked == 0
     else:
-        if not dialog.yesno(title, words(32073)):
+        if not dialog.yesno(title, only_short):
             return
         held = False
     others = _others([xbmcvfs.translatePath("special://xbmc/system/keymaps/"),
@@ -305,4 +453,4 @@ def run(addon):
     choose(tree, code, held)
     _save(path, tree)
     xbmc.executebuiltin("Action(reloadkeymaps)")
-    dialog.ok(title, words(32075 if held else 32076))
+    dialog.ok(title, done_long if held else done_short)

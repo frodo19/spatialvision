@@ -10,17 +10,21 @@ import threading
 import time
 
 from container import open_container
-from engine import CODECS, Engine
+from engine import CODECS, HASTY, METER, Engine
 from mkvaudio import truehd_units
 
 # Seconds decoded ahead of the picture: the room is given each object's way for the next seconds,
 # and the further the scene is known, the longer those ways may be. The engine is three times as
 # quick as the film or more: once that far ahead, it only follows, as it would at any lead.
 LEAD = 4.0
-# But its levels come once a frame of its own time: decoded in haste, they are far apart in the
-# film's. So only the first seconds go as quick as it can, as before, and the rest little by little.
+# But its levels come by its own clock: decoded in haste, they are far apart in the film's. So it is
+# asked for more of them until it has caught up (HASTY), and only the first seconds go as quick as it
+# can, the rest little by little.
 QUICK = 2.0  # seconds ahead at once
 GROW = 0.5  # seconds further each second, from then on
+CAUGHT_UP, BACK_IN = 0.3, 1.0  # seconds of film the engine may still have to decode when it is no longer in haste, and when it is again
+ENOUGH, SHORT = 1.0, 0.5  # and those there have to be ahead of the picture for that: a streamed film's come in bursts after a seek
+HOLE = 0.25  # seconds between two packets that something is missing
 QUIET = 0.2  # seconds without being told the picture's time after which it is taken to go on
 BLIND = 3.0  # seconds it is taken to go on, at most
 TRUEHD_SYNC = b"\xf8\x72\x6f\xba"
@@ -42,6 +46,7 @@ class Feeder:
         self.label = ""  # what the engine says the stream is
         self.fed_until = start
         self.error = None
+        self.over = False  # there was no more to be read
         self.has_objects = False
         self.lead = lead  # seconds fed ahead of the clock
         self.blind = blind  # seconds the film is taken to go on while nothing is told
@@ -62,6 +67,10 @@ class Feeder:
         self._began = None  # and when, on the monotonic clock
         self._first_sample = None
         self._now = start
+        # Where something was missing, the engine's count of samples goes on as if nothing were: (when it gets there, seconds
+        # that what follows comes later than counted), and those of what it tells now.
+        self._holes, self._late = collections.deque(), 0.0
+        self._hasty = True  # until the engine has caught up with what it is fed
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
@@ -140,28 +149,35 @@ class Feeder:
     def news(self):
         """What changed since the last time, for who is in another process."""
         return {
-            "label": self.label, "error": self.error,
+            "label": self.label, "error": self.error, "over": self.over,
             "fed_until": self.fed_until, "has_objects": self.has_objects,
             "events": [self.events.popleft() for _ in range(len(self.events))],
         }
 
     def _feed(self, film, track, engine):
         truehd = track.codec == "A_TRUEHD"
-        pending = 0
+        pending, last, lasts, late = 0, None, 0.0, 0.0
+        limit = self._start  # up to when to feed, as last asked: most packets are well within it
+        engine.measure(HASTY)  # one open already; else, once it is: _on_status
         for when, frame in film.packets(track, self._start):
             if frame is None:  # none to be had yet
                 if pending:
                     engine.flush_pipe()
                     pending = 0
+                self._calm(engine)
                 if self._stop.wait(0.02):
                     return
                 continue
             if when < self._start:
                 continue
-            while when > self.feed_to():
+            while when > limit:
+                limit = self.feed_to()
+                if when <= limit:
+                    break
                 if pending:
                     engine.flush_pipe()
                     pending = 0
+                self._calm(engine)
                 if self._stop.wait(0.02):
                     return
             if self._stop.is_set():
@@ -171,16 +187,37 @@ class Feeder:
                 if truehd and frame[4:8] != TRUEHD_SYNC:
                     continue
                 self._origin, self._began = when, time.monotonic()
+            elif when - last > HOLE:
+                self._holes.append((last + lasts - late, late + when - last - lasts))
+                late = self._holes[-1][1]
+            else:
+                lasts = when - last
+            last = when
             for unit in truehd_units(frame) if truehd else (frame,):
                 engine.feed(unit)
             self.fed_until = when
             pending += 1
+            if not self._hasty and when - self._now > BACK_IN:
+                self._calm(engine)
         engine.drain()
+        self.over = True
+
+    def _calm(self, engine):
+        """The usual count of levels again, once the engine has caught up; and many as soon as it is in haste once more."""
+        if self._origin is None:
+            return
+        left, there = self.fed_until - self._now, self.fed_until - self._clock
+        hasty = left > CAUGHT_UP or there < ENOUGH if self._hasty else left > BACK_IN or there < SHORT
+        if hasty != self._hasty:
+            self._hasty = hasty
+            engine.measure(HASTY if hasty else METER)
 
     # The two callbacks below run on the engine's reader threads.
 
     def _on_status(self, code, text):
         self._log("engine [%d] %s" % (code, text))
+        if text.startswith("open ") and self._hasty and self._engine:
+            self._engine.measure(HASTY)
         if text.startswith("stream ") and "source_label=" in text:
             label = text.split("source_label=", 1)[1].split(" ", 1)[0]
             self.label = label.replace("_", " ")
@@ -193,7 +230,10 @@ class Feeder:
             # Everything that follows describes the audio from this sample on.
             if self._first_sample is None:
                 self._first_sample = values[0]
-            self._now = self._origin + (values[0] - self._first_sample) / 48000.0
+            now = self._origin + (values[0] - self._first_sample) / 48000.0
+            while self._holes and now > self._holes[0][0] - 0.005:
+                self._late = self._holes.popleft()[1]
+            self._now = now + self._late
         elif self._first_sample is None:
             return
         elif parts[2] == "object" and len(parts) == 5:

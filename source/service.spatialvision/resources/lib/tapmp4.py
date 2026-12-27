@@ -42,7 +42,7 @@ def _box(data):
     return (length, name, 8) if length != 1 else (struct.unpack_from(">Q", data, 8)[0], name, 16)
 
 
-class _Samples:
+class Samples:
     """Where in the file the packets of one track are, and when each is due.
 
     A film has hundreds of thousands of them: what is kept are the index's own tables, and for
@@ -67,6 +67,11 @@ class _Samples:
         self._since = array("Q", accumulate(counts, initial=0))
         self._ticks = array("Q", accumulate(map(mul, counts, self._steps), initial=0))
 
+    def when(self, sample):
+        """The time of that one, in seconds."""
+        run = bisect_right(self._since, sample) - 1
+        return (self._ticks[run] + (sample - self._since[run]) * self._steps[run]) / self.scale + self.delay
+
     def after(self, position):
         """Yield (place, size, time, number) of each packet from that place in the file on."""
         for chunk in range(max(1, bisect_right(self._chunks, position)), len(self._chunks) + 1):
@@ -76,21 +81,21 @@ class _Samples:
             for sample in range(first, min(first + self._each[run], self._count)):
                 size = self._same or self._sizes[sample]
                 if place >= position:
-                    run = bisect_right(self._since, sample) - 1
-                    tick = self._ticks[run] + (sample - self._since[run]) * self._steps[run]
-                    yield place, size, tick / self.scale + self.delay, self.number
+                    yield place, size, self.when(sample), self.number
                 place += size
 
 
 class Mp4Reader(Reader):
     """Has `found` the film once it has its index."""
 
+    samples, counts = Samples, staticmethod(lambda track: track.audio)  # how packets are known, and of which tracks
+
     def __init__(self, ring, sound):
         super().__init__(ring, sound)
         self._next_box = 0  # where the next of the file's own is; None if it has none
         self._index, self._length = bytearray(), 0  # what there is of the index, and of how much
         self._kept, self._kept_at = bytearray(), 0  # what came by without one, and its place
-        self._tracks = {}  # number: its _Samples
+        self._tracks = {}  # number: its Samples
         self._unsure = set()  # those whose next packet tells whether the index is of this film
         self._usual = {}  # for a film in pieces, track: (time a packet takes, its size)
         self._packets, self._packet = iter(()), None  # those from `_at` on, and the first of them
@@ -216,8 +221,7 @@ class Mp4Reader(Reader):
 
     def _left(self, at, count):
         """What the buffer last had of that part of the file, if nothing can have come over it."""
-        data = self._ring.data(at, count) if count < self._ring.size else b""
-        now = self._ring.look()
+        data, now = self._ring.left(at, count) if count < self._ring.size else (b"", None)
         if not now:
             return b""
         low, high = now
@@ -245,14 +249,14 @@ class Mp4Reader(Reader):
     def _understand(self, contents):
         """Go by that index from now on; False if it is none."""
         try:
-            audio = [track for track in tracks_of(contents) if track.audio]
-            tracks = {t.number: _Samples(t) for t in audio if b"stsz" in t._tables}
+            told = [track for track in tracks_of(contents) if self.counts(track)]
+            tracks = {t.number: self.samples(t) for t in told if b"stsz" in t._tables}
             mvex = _boxes(contents).get(b"mvex", [b""])[0]
             usual = [struct.unpack_from(">IIII", each, 4) for each in _boxes(mvex).get(b"trex", ())]
         except (IndexError, KeyError, OverflowError, struct.error):
             return False
         self._tracks, self._usual = tracks, {number: how for number, _, *how in usual}
-        self._sound.told = [(track.number, track.codec) for track in audio]
+        self._sound.told = [(track.number, track.codec) for track in told]
         self._index, self.found = bytearray(), True
         self._doubt()
         self._lose(self._low)
@@ -334,7 +338,7 @@ class Mp4Reader(Reader):
         return True
 
     def _packets_in(self, piece):
-        """What _Samples.after() gives, from a piece's own index."""
+        """What Samples.after() gives, from a piece's own index."""
         found, end = [], self._at
         for fragment in _boxes(piece).get(b"traf", ()):
             boxes = _boxes(fragment)
@@ -363,10 +367,11 @@ class Mp4Reader(Reader):
                 for _ in range(count):
                     step = next(fields) if flags & 0x100 else usual_step
                     size = next(fields) if flags & 0x200 else usual_size
-                    for _ in range(bool(flags & 0x400) + bool(flags & 0x800)):
+                    if flags & 0x400:
                         next(fields)
+                    later = (next(fields) ^ 1 << 31) - (1 << 31) if flags & 0x800 else 0  # shown than decoded: pictures
                     if track:
-                        found.append((end, size, tick / track.scale + track.delay, number))
+                        found.append((end, size, (tick + later) / track.scale + track.delay, number))
                     end += size
                     tick += step
         return found

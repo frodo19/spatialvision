@@ -11,13 +11,12 @@ import itertools
 import time
 
 from tapread import NotIt, Reader
-from tsaudio import _FRAMES, CORE, HEAD, TICKS, TsError, TsFile, _payload, _pes, _Units
+from tsaudio import _FRAMES, CORE, HEAD, WRAP, TsError, TsFile, _payload, _pes, _Units
 
 PIECE = 1 << 20  # bytes gone through at once
 WAITING = 48 << 20  # bytes taken out of the buffer at the most before they are gone through
 BUSY = 0.1  # seconds of going through them after which the buffer is looked at again
 RUN = 32  # packets in a row that have to begin like one
-ROUND = 2**33 / TICKS  # seconds after which a stream's clock starts from 0 again
 HELD = 40.0  # seconds of sound kept while it is not known when the film started
 
 
@@ -165,5 +164,5 @@ class TsReader(Reader):
             return
         while early:
             number, place, when, unit = early.popleft()
-            when = (when - start + ROUND / 2) % ROUND - ROUND / 2
+            when = (when - start + WRAP / 2) % WRAP - WRAP / 2
             self._sound.add(number, place, when, unit)

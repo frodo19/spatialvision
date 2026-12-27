@@ -23,10 +23,9 @@ import sys
 import tempfile
 import time
 
+import fastcores
 import heat
 import scene as s
-
-ROOM = (0, 0, s.PANEL_W, s.PANEL_H)
 
 AHEAD = 5  # pictures made before the first of them is due
 PAST = 0.5  # seconds for which they are kept: after a pause the film may be a little earlier
@@ -41,9 +40,7 @@ IDLE = 0.6  # parts of its time: below, there are more again
 
 def layers(look, media):
     """Of each picture a map consists of: (where in the panel it belongs, whether over the seat)."""
-    if look == "fog":
-        return [(ROOM, False)]
-    return [(heat.box(_table(look, media)), False)]
+    return [(heat.where(look, _table(look, media)), False)]
 
 
 def _table(look, media):
@@ -72,7 +69,7 @@ class Painter:
         # "room" is the listener's speakers; "shape" the room drawn (scene.ROOMS) and "frame" its frame
         # (scene.FRAMES), that the process draws too.
         options = {"look": look, "media": media, "colours": colours, "room": room, "shape": s.ROOM, "frame": s.FRAME,
-                   "tall": s.TALL}
+                   "tall": s.TALL, "view": s.VIEW}
         self._proc = subprocess.Popen(
             ["nice", "-n", "5", shutil.which("python3") or "/usr/bin/python3", os.path.abspath(__file__),
              json.dumps(options), self._dir],
@@ -185,7 +182,7 @@ class _Desk:
 
     def __init__(self, options, directory):
         self._dir = directory
-        s.use_room(options.get("shape"), options.get("frame") or "tight", bool(options.get("tall")))
+        s.use_room(options.get("shape"), options.get("frame") or "tight", bool(options.get("tall")), options.get("view"))
         self._map, self._room = heat.maker(options["look"], options["media"], options["colours"], options.get("room"))
         self._scene = None
         self._era, self._seen, self._held, self._step = None, 0.0, False, 1 / 24.0
@@ -202,6 +199,7 @@ class _Desk:
             self._scene = news["scene"]
             # The listener's room, its bass shared out as heard; or today's, its speakers in its order.
             self._scene.set_layout(self._room)
+            self._scene.mixed = False  # what is moved is what the map's own speakers say, whatever the balls are
         elif "events" in news:
             self._scene.feed(collections.deque(news["events"]))
         if "scene" in news or "events" in news:
@@ -275,25 +273,13 @@ class _Desk:
         self._since = self._late = 0
 
 
-def _hurry():
-    """Keep to the fast cores, if some are slower: there, a picture takes more than twice as long."""
-    try:
-        speeds = {}
-        for core in os.sched_getaffinity(0):
-            with open("/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq" % core) as file:
-                speeds[core] = int(file.read())
-        os.sched_setaffinity(0, {core for core, speed in speeds.items() if speed == max(speeds.values())})
-    except (OSError, ValueError):
-        pass  # it goes without
-
-
 def _say(**what):
     os.write(1, json.dumps(what, separators=(",", ":")).encode() + b"\n")
 
 
 def main(options, directory):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    _hurry()
+    fastcores.keep_to()
     try:
         desk, left = _Desk(json.loads(options), directory), b""
         while True:
